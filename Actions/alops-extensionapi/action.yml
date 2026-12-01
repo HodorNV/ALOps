@@ -118,7 +118,7 @@ inputs:
     default: '*.app'
   # --- altool ---
   altool_package_version:
-    description: 'Version of the ALTool NuGet package to install for app metadata extraction. Required for publish and batch interactions. Leave empty to skip installation (get interaction only).'
+    description: 'Version of the ALTool NuGet package to install for app metadata extraction. Required for publish and batch interactions. Leave empty to skip installation (get interaction only). Packages that only contain a net10.0 build (30.0.47 and later) need the ASP.NET Core 10 runtime on the agent.'
     required: true
     default: '18.0.33.65164-beta'
 

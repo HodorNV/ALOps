@@ -9,7 +9,7 @@ branding:
 inputs:
   # --- altool ---
   altool_package_version:
-    description: 'Version of the microsoft.dynamics.businesscentral.development.tools NuGet package. Pin to a specific version for reproducible builds.'
+    description: 'Version of the microsoft.dynamics.businesscentral.development.tools NuGet package. Pin to a specific version for reproducible builds. Packages that only contain a net10.0 build (30.0.47 and later) need the ASP.NET Core 10 runtime on the agent, and PowerShell 7.6 or later.'
     required: true
     default: '18.0.33.65164-beta'
   # --- authentication ---
