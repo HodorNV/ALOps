@@ -47,15 +47,15 @@ inputs:
     default: '20'
   # --- operation ---
   interaction:
-    description: 'Admin Center API operation to execute: environment_list or environment_get reads environment info; environment_copy or environment_rename manages environments; environment_update_schedule selects the target version and date for the next environment update; app_install, app_uninstall, or app_update manages extensions; set_application_insightskey, set_security_group or set_update_window applies configuration.'
+    description: 'Admin Center API operation to execute: environment_list or environment_get reads environment info; environment_copy or environment_rename manages environments; environment_update_schedule selects the target version and date for the next environment update; app_install, app_uninstall, or app_update manages extensions; pte_scheduled_list and pte_scheduled_remove list and cancel scheduled per-tenant extensions; set_application_insightskey, set_security_group or set_update_window applies configuration.'
     required: true
     default: 'environment_list'
   api_version:
-    description: 'Version of the Business Central Admin Center API used for all interactions, for example ''v2.28''. Leave empty to use the built-in default. The set_update_window interaction requires v2.13 or later. See https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/administration/administration-center-api for the available versions.'
+    description: 'Version of the Business Central Admin Center API used for all interactions, for example ''v2.28''. Leave empty to use the built-in default. The set_update_window interaction requires v2.13 or later; pte_scheduled_list and pte_scheduled_remove use at least v2.29. See https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/administration/administration-center-api for the available versions.'
     required: false
     default: 'v2.28'
   wait_for_operation:
-    description: 'When enabled, the task polls the Admin Center API until the async operation completes or the maximum number of tries is reached. Disable to fire-and-forget.'
+    description: 'When enabled, the task polls the Admin Center API until the async operation completes or the maximum number of tries is reached. Disable to fire-and-forget. app_update does not wait when use_update_window is enabled.'
     required: false
     default: 'true'
   environment:
@@ -104,7 +104,7 @@ inputs:
     default: 'false'
   # --- app_management ---
   app_id:
-    description: 'GUID of the Business Central extension to install, uninstall, or update. Find this value in the app.json of the extension or in the AppSource listing.'
+    description: 'GUID of the Business Central extension to install, uninstall, or update, or to cancel a scheduled version of. Optional filter for pte_scheduled_list. Find this value in the app.json of the extension or in the AppSource listing.'
     required: false
     default: ''
   use_update_window:
@@ -123,6 +123,14 @@ inputs:
     description: 'Required when uninstalling an extension that has stored data in Business Central. Set this to true to confirm that stored data will be permanently deleted.'
     required: false
     default: 'false'
+  pte_target_version:
+    description: 'Version of the scheduled per-tenant extension to cancel, for example ''2.0.0.0''. Cancelling also removes the uploaded .app from the service. Required for the pte_scheduled_remove interaction.'
+    required: false
+    default: ''
+  pte_schedule:
+    description: 'Schedule of the per-tenant extension version to cancel. Used with the pte_scheduled_remove interaction.'
+    required: false
+    default: 'updatewindow'
 
 outputs:
   ALOPS_BCSAASENV_NAME:
@@ -164,6 +172,9 @@ outputs:
   ALOPS_BCSAASENV_UPDATE_SELECTEDDATETIME:
     description: 'Date-time (UTC) selected for the environment update. Set by environment_update_schedule.'
     value: ${{ steps.run.outputs.ALOPS_BCSAASENV_UPDATE_SELECTEDDATETIME }}
+  ALOPS_BCSAASENV_PTE_SCHEDULED:
+    description: 'JSON array of the scheduled per-tenant extension operations. Set by pte_scheduled_list.'
+    value: ${{ steps.run.outputs.ALOPS_BCSAASENV_PTE_SCHEDULED }}
 
 runs:
   using: 'composite'
@@ -201,3 +212,5 @@ runs:
           INPUT_ACCEPT_ISV_EULA: ${{ inputs.accept_isv_eula }}
           INPUT_FORCE_DEPENDENCIES: ${{ inputs.force_dependencies }}
           INPUT_CONFIRM_DELETE_DATA: ${{ inputs.confirm_delete_data }}
+          INPUT_PTE_TARGET_VERSION: ${{ inputs.pte_target_version }}
+          INPUT_PTE_SCHEDULE: ${{ inputs.pte_schedule }}

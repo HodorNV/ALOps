@@ -54,13 +54,21 @@ inputs:
     required: false
     default: ''
   apiversion:
-    description: 'Version of the Business Central Automation API to use. Supported values are beta, v1.0, and v2.0. Use v2.0 for access to schedule and schema sync mode features.'
+    description: 'Version of the Business Central Automation API to use. Supported values are beta, v1.0, and v2.0. Use v2.0 for access to schedule and schema sync mode features. Not used when publishing with `publish_api` admincenter.'
     required: true
     default: 'v1.0'
   bccompany:
-    description: 'Name or GUID of the Business Central company context for the API call. Leave empty to use the default (first) company.'
+    description: 'Name or GUID of the Business Central company context for the API call. Leave empty to use the default (first) company. Not used when publishing with `publish_api` admincenter.'
     required: false
     default: ''
+  publish_api:
+    description: 'API used by `publish` and `batch`. automation uses the Automation API, which Microsoft plans to remove for uploading extensions in 2027 release wave 1 (v30). admincenter uses the Admin Center API: Business Central online only, requires OAuth, `accept_isv_eula` and an Entra app with the application permission AdminCenter.ReadWrite.All that is listed under ''Authorized Microsoft Entra apps'' in the Business Central Admin Center. Do not mix both APIs on one environment: extensions scheduled by one are not visible to the other.'
+    required: false
+    default: 'automation'
+  admin_api_version:
+    description: 'Version of the Admin Center API, v2.29 or later. Only used with `publish_api` admincenter.'
+    required: false
+    default: 'v2.29'
   # --- deployment ---
   dev_schemeupdatemode:
     description: 'Schema update mode when publishing via the DEV endpoint. synchronize adds new schema objects. recreate drops and recreates tables. forcesync allows breaking changes.'
@@ -79,15 +87,23 @@ inputs:
     required: false
     default: 'false'
   schedule:
-    description: 'Deployment schedule for the extension. current deploys immediately. nextminor schedules for the next minor BC update. nextmajor schedules for the next major update. Requires API version 2.0.'
+    description: 'Deployment schedule for the extension. current deploys immediately. nextminor schedules for the next minor BC update. nextmajor schedules for the next major update. updatewindow deploys in the next update window of the environment and requires `publish_api` admincenter. With admincenter, an extension that is not installed yet can only use current or updatewindow. With automation, requires API version 2.0.'
     required: false
     default: 'current'
   schema_sync_mode:
-    description: 'Schema synchronization mode for the extension deployment. add only adds new schema objects. forcesync allows breaking schema changes. Requires API version 2.0.'
+    description: 'Schema synchronization mode for the extension deployment. add only adds new schema objects. forcesync allows breaking schema changes. With `publish_api` automation, requires API version 2.0.'
     required: false
     default: 'add'
   install_published_apps:
-    description: 'When the same app version is already published but not installed, install that published package instead of uploading it again. Also installs an app that the deployment left published but uninstalled. API mode only.'
+    description: 'When the same app version is already published but not installed, install that published package instead of uploading it again. Also installs an app that the deployment left published but uninstalled. API mode only, ignored with `publish_api` admincenter.'
+    required: false
+    default: 'false'
+  accept_isv_eula:
+    description: 'Accept the end-user license agreement of the publisher and the terms of Microsoft for installing the extension. Required with `publish_api` admincenter, not used otherwise.'
+    required: false
+    default: 'false'
+  force_dependencies:
+    description: 'Let Business Central install or update the dependencies that the extension needs, to the latest version that is compatible with the environment. When disabled, a missing dependency fails the deployment. Only used with `publish_api` admincenter.'
     required: false
     default: 'false'
   # --- polling ---
@@ -124,10 +140,10 @@ inputs:
 
 outputs:
   ALOPS_EXTENSIONAPI_RESULT:
-    description: 'JSON result of the last API operation.'
+    description: 'JSON list of the extensions after the run. With publish_api admincenter this is the app list of the Admin Center API.'
     value: ${{ steps.run.outputs.ALOPS_EXTENSIONAPI_RESULT }}
   ALOPS_EXTENSIONAPI_STATUS:
-    description: 'Deployment status of the last published extension.'
+    description: 'Deployment status of the last published extension, for example Completed, Failed or Scheduled.'
     value: ${{ steps.run.outputs.ALOPS_EXTENSIONAPI_STATUS }}
   ALOPS_EXTENSIONAPI_SUMMARY:
     description: 'JSON array with one row per processed app: Name, Publisher, Version, Action, Status, Installed, Message.'
@@ -154,6 +170,8 @@ runs:
           INPUT_DEV_ENDPOINT: ${{ inputs.dev_endpoint }}
           INPUT_APIVERSION: ${{ inputs.apiversion }}
           INPUT_BCCOMPANY: ${{ inputs.bccompany }}
+          INPUT_PUBLISH_API: ${{ inputs.publish_api }}
+          INPUT_ADMIN_API_VERSION: ${{ inputs.admin_api_version }}
           INPUT_DEV_SCHEMEUPDATEMODE: ${{ inputs.dev_schemeupdatemode }}
           INPUT_DEV_DEPENDENCYPUBLISHINGOPTION: ${{ inputs.dev_dependencypublishingoption }}
           INPUT_REPLACEPACKAGEID: ${{ inputs.replacepackageid }}
@@ -161,6 +179,8 @@ runs:
           INPUT_SCHEDULE: ${{ inputs.schedule }}
           INPUT_SCHEMA_SYNC_MODE: ${{ inputs.schema_sync_mode }}
           INPUT_INSTALL_PUBLISHED_APPS: ${{ inputs.install_published_apps }}
+          INPUT_ACCEPT_ISV_EULA: ${{ inputs.accept_isv_eula }}
+          INPUT_FORCE_DEPENDENCIES: ${{ inputs.force_dependencies }}
           INPUT_SHOWDEPLOYMENTSTATUS: ${{ inputs.showdeploymentstatus }}
           INPUT_CHECKSECONDSDELAY: ${{ inputs.checksecondsdelay }}
           INPUT_MAXTRIES: ${{ inputs.maxtries }}

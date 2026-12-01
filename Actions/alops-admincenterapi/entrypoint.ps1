@@ -136,6 +136,8 @@ $P['UpdateWindowTimezone'] = Read-GitHubInput -Name 'update_window_timezone'
 $P['UpdateTargetVersion'] = Read-GitHubInput -Name 'update_target_version'
 $P['UpdateDatetime'] = Read-GitHubInput -Name 'update_datetime'
 $P['AppId'] = Read-GitHubInput -Name 'app_id'
+$P['PteTargetVersion'] = Read-GitHubInput -Name 'pte_target_version'
+$P['PteSchedule'] = Read-GitHubInput -Name 'pte_schedule'
 
 $P['WaitForOperation'] = Read-GitHubInput -Name 'wait_for_operation' -AsBool
 $P['IgnoreUpdateWindow'] = Read-GitHubInput -Name 'ignore_update_window' -AsBool

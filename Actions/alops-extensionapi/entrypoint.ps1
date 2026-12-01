@@ -127,6 +127,8 @@ $P['ApiEndpoint'] = Read-GitHubInput -Name 'api_endpoint'
 $P['DevEndpoint'] = Read-GitHubInput -Name 'dev_endpoint'
 $P['Apiversion'] = Read-GitHubInput -Name 'apiversion'
 $P['Bccompany'] = Read-GitHubInput -Name 'bccompany'
+$P['PublishApi'] = Read-GitHubInput -Name 'publish_api'
+$P['AdminApiVersion'] = Read-GitHubInput -Name 'admin_api_version'
 $P['DevSchemeupdatemode'] = Read-GitHubInput -Name 'dev_schemeupdatemode'
 $P['DevDependencypublishingoption'] = Read-GitHubInput -Name 'dev_dependencypublishingoption'
 $P['Schedule'] = Read-GitHubInput -Name 'schedule'
@@ -140,6 +142,8 @@ $P['AltoolPackageVersion'] = Read-GitHubInput -Name 'altool_package_version'
 $P['Replacepackageid'] = Read-GitHubInput -Name 'replacepackageid' -AsBool
 $P['Blocksymbolsonly'] = Read-GitHubInput -Name 'blocksymbolsonly' -AsBool
 $P['InstallPublishedApps'] = Read-GitHubInput -Name 'install_published_apps' -AsBool
+$P['AcceptIsvEula'] = Read-GitHubInput -Name 'accept_isv_eula' -AsBool
+$P['ForceDependencies'] = Read-GitHubInput -Name 'force_dependencies' -AsBool
 $P['Showdeploymentstatus'] = Read-GitHubInput -Name 'showdeploymentstatus' -AsBool
 $P['VerifyInstalled'] = Read-GitHubInput -Name 'verify_installed' -AsBool
 
