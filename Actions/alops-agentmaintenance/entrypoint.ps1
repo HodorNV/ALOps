@@ -129,6 +129,7 @@ $P['DockerVolumes'] = Read-GitHubInput -Name 'docker_volumes' -AsBool
 $P['DockerBuildCache'] = Read-GitHubInput -Name 'docker_build_cache' -AsBool
 $P['BcArtifacts'] = Read-GitHubInput -Name 'bc_artifacts' -AsBool
 $P['PackageCache'] = Read-GitHubInput -Name 'package_cache' -AsBool
+$P['NugetGlobalCache'] = Read-GitHubInput -Name 'nuget_global_cache' -AsBool
 $P['OldTasks'] = Read-GitHubInput -Name 'old_tasks' -AsBool
 $P['AgentTemp'] = Read-GitHubInput -Name 'agent_temp' -AsBool
 $P['WindowsTemp'] = Read-GitHubInput -Name 'windows_temp' -AsBool

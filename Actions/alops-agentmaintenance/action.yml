@@ -42,25 +42,29 @@ inputs:
     required: false
     default: ''
   package_cache:
-    description: 'Remove old ALTool/compiler packages from the agent tools directory and old NuGet global cache packages.'
+    description: 'Remove old ALTool (altool NuGet package) versions from the agent tool cache. Keeps the newest version, every version used within ''Days Unused'', and any version that is being installed. Does not touch the NuGet global packages folder: use ''Clear NuGet Global Cache'' for that.'
+    required: false
+    default: 'false'
+  nuget_global_cache:
+    description: 'Clear the whole NuGet global packages folder of the agent account (dotnet nuget locals global-packages --clear). It is shared with every dotnet build that runs under this account; later builds download the packages they need again. ''Days Unused'' does not apply. Dry run only reports the folder and its size.'
     required: false
     default: 'false'
   # --- agent ---
   old_tasks:
-    description: 'Remove old ALOps task version folders from the agent. Auto-detects the current version and removes all older versions. (Azure DevOps agents only.)'
+    description: 'Remove old ALOps task version folders from the agent. Keeps the highest version of each major (@1, @2 and @3 share one task folder), every version downloaded within ''Days Unused'', and the version that is running. (Azure DevOps agents only.)'
     required: false
     default: 'false'
   agent_temp:
-    description: 'Remove old files and folders from the agent temp directory (AGENT_TEMPDIRECTORY / RUNNER_TEMP).'
+    description: 'Remove old files and folders from the agent temp directory (AGENT_TEMPDIRECTORY / RUNNER_TEMP). Only whole top-level entries are removed, and only when nothing inside was created or changed within ''Days Unused''.'
     required: false
     default: 'false'
   windows_temp:
-    description: 'Remove old files and folders from the Windows temp directory (TEMP). Windows agents only; no-ops on other platforms.'
+    description: 'Remove old files and folders from the Windows temp directory (TEMP). Windows agents only; no-ops on other platforms. Same rule as the agent temp folder: whole top-level entries only, when nothing inside was created or changed within ''Days Unused''.'
     required: false
     default: 'false'
   # --- advanced ---
   days_unused:
-    description: 'Threshold in days for cleanup operations. Items not used within this period are removed. Applies to BC Artifacts, Agent Temp, Windows Temp, and Package Cache operations.'
+    description: 'Threshold in days for cleanup operations. Items not used within this period are removed. Applies to BC Artifacts, Package Cache, Old Tasks, Agent Temp and Windows Temp.'
     required: false
     default: '30'
   dry_run:
@@ -112,6 +116,7 @@ runs:
           INPUT_BC_ARTIFACTS: ${{ inputs.bc_artifacts }}
           INPUT_BC_ARTIFACTS_CACHE_FOLDER: ${{ inputs.bc_artifacts_cache_folder }}
           INPUT_PACKAGE_CACHE: ${{ inputs.package_cache }}
+          INPUT_NUGET_GLOBAL_CACHE: ${{ inputs.nuget_global_cache }}
           INPUT_OLD_TASKS: ${{ inputs.old_tasks }}
           INPUT_AGENT_TEMP: ${{ inputs.agent_temp }}
           INPUT_WINDOWS_TEMP: ${{ inputs.windows_temp }}
