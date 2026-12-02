@@ -121,6 +121,7 @@ $P['FixedTag'] = Read-GitHubInput -Name 'fixed_tag'
 $P['SearchString'] = Read-GitHubInput -Name 'search_string'
 $P['WarningString'] = Read-GitHubInput -Name 'warning_string'
 $P['ErrorString'] = Read-GitHubInput -Name 'error_string'
+$P['TimeoutMinutes'] = Read-GitHubInput -Name 'timeout_minutes'
 
 $P['Printlogs'] = Read-GitHubInput -Name 'printlogs' -AsBool
 $P['SetupWorkingFolder'] = Read-GitHubInput -Name 'setup_working_folder' -AsBool

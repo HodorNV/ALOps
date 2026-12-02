@@ -29,6 +29,10 @@ inputs:
     description: 'Print container log lines to the build output while polling.'
     required: false
     default: 'true'
+  timeout_minutes:
+    description: 'Fail when the container is not ready within this many minutes, and show its last log lines. 0 = no limit.'
+    required: false
+    default: '60'
   # --- workspace ---
   setup_working_folder:
     description: 'Copy the workspace into the container after it becomes ready.'
@@ -88,6 +92,7 @@ runs:
           INPUT_WARNING_STRING: ${{ inputs.warning_string }}
           INPUT_ERROR_STRING: ${{ inputs.error_string }}
           INPUT_PRINTLOGS: ${{ inputs.printlogs }}
+          INPUT_TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
           INPUT_SETUP_WORKING_FOLDER: ${{ inputs.setup_working_folder }}
           INPUT_USECOMPRESSION: ${{ inputs.usecompression }}
           INPUT_EXCLUDE_GIT_FOLDER: ${{ inputs.exclude_git_folder }}
