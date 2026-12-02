@@ -179,7 +179,7 @@ try {
     # errors opts out by declaring its own result via Set-ALOpsResult.
     $taskStatus = Get-ALOpsTaskStatus
     if ($taskStatus.ErrorCount -gt 0 -and -not $taskStatus.ResultDeclared) {
-        $netMsg = "ALOps Docker Start logged $($taskStatus.ErrorCount) error(s). First: $($taskStatus.FirstError)"
+        $netMsg = 'ALOps Docker Start logged {0} error(s). First: {1}' -f $taskStatus.ErrorCount, $taskStatus.FirstError
         Set-ALOpsResult -Result "Failed" -Message $netMsg
         exit 1
     }
@@ -188,7 +188,7 @@ try {
     # declared result -> SucceededWithIssues. A step that deliberately
     # tolerates warnings opts out by declaring its own result.
     if (-not $taskStatus.ResultDeclared -and $taskStatus.WarningCount -gt 0 -and $env:ALOPS_DISABLE_WARNING_RESULT -ne 'true') {
-        Set-ALOpsResult -Result "SucceededWithIssues" -Message "ALOps Docker Start completed with $($taskStatus.WarningCount) warning(s). First: $($taskStatus.FirstWarning)"
+        Set-ALOpsResult -Result "SucceededWithIssues" -Message ('ALOps Docker Start completed with {0} warning(s). First: {1}' -f $taskStatus.WarningCount, $taskStatus.FirstWarning)
     } elseif (-not $taskStatus.ResultDeclared) {
         Set-ALOpsResult -Result "Succeeded" -Message "ALOps Docker Start completed successfully."
     }
