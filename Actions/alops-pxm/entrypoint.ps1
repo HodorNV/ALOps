@@ -121,11 +121,11 @@ $P['PxmDryRun'] = Read-GitHubInput -Name 'pxm_dry_run'
 $P['PxmIncludeYaml'] = Read-GitHubInput -Name 'pxm_include_yaml'
 $P['PxmMaxPayloadKb'] = Read-GitHubInput -Name 'pxm_max_payload_kb'
 $P['PxmEndpoint'] = Read-GitHubInput -Name 'pxm_endpoint'
+
+
+
 $P['PxmAuthToken'] = Read-GitHubInput -Name 'pxm_auth_token'
-
-
-
-
+if ($P['PxmAuthToken']) { Protect-ALOpsSecret $P['PxmAuthToken'] }
 
 # ── Log Parameters ───────────────────────────────────────────────────────
 # Values can be customer-controlled (e.g. an inline script). Azure DevOps

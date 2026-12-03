@@ -26,7 +26,7 @@ inputs:
     required: false
     default: ''
   pxm_auth_token:
-    description: 'Bearer token issued by Hodor for your tenant. Leave empty to send unauthenticated (the backend may refuse).'
+    description: 'Bearer token issued by Hodor for your tenant. Leave empty to send unauthenticated (the backend may refuse). Store this in a secret variable.'
     required: false
     default: ''
 

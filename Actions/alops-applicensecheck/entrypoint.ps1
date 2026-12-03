@@ -118,6 +118,7 @@ function Read-GitHubInput {
 $P = @{}
 
 $P['Licensefile'] = Read-GitHubInput -Name 'licensefile'
+if ([string]$P['Licensefile'] -match '^https?://[^?\s]+\?.+') { Protect-ALOpsSecret $P['Licensefile'] }
 $P['ExpiryText'] = Read-GitHubInput -Name 'expiry_text'
 $P['ExpiryDateformat'] = Read-GitHubInput -Name 'expiry_dateformat'
 $P['ExpiryDayswarning'] = Read-GitHubInput -Name 'expiry_dayswarning'

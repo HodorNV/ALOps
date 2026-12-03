@@ -64,7 +64,7 @@ inputs:
     required: false
     default: ''
   ruleset:
-    description: 'Path to a .ruleset.json file for code analysis.'
+    description: 'Path or URL to a .ruleset.json file for code analysis. A ruleset set here that cannot be downloaded or found fails the build. Empty: use al.ruleSetPath from .vscode/settings.json (a missing file there only warns). NONE: compile without a ruleset.'
     required: false
     default: ''
   failonwarnings:
@@ -85,7 +85,7 @@ inputs:
     default: 'true'
   # --- symbols ---
   auto_resolve_ms_symbols:
-    description: 'Download missing MS symbols from the MSSymbols NuGet feed (BC artifacts for NextMajor/NextMinor).'
+    description: 'Download missing MS symbols from the MSSymbols NuGet feed (BC artifacts for NextMajor/NextMinor; see ms_symbols_source for OnPrem cumulative updates).'
     required: false
     default: 'true'
   force_download_mssymbols:
@@ -108,6 +108,18 @@ inputs:
     description: 'PAT for authenticated MSSymbols feed access.'
     required: false
     default: ''
+  ms_symbols_fallback_feed:
+    description: 'Feed to try for Microsoft symbols the MSSymbols feed did not have for bc_version. Only used when the first feed answered without a matching version; connection or download errors are never retried on the fallback. ''auto'' (default): the other public Microsoft feed (MSSymbolsV2 falls back to MSSymbols, which still has majors below 26; MSSymbols falls back to MSSymbolsV2, which gets new SaaS minors first), queried anonymously. A URL: that feed, with the same PAT. NONE: no fallback.'
+    required: false
+    default: 'auto'
+  ms_symbols_source:
+    description: 'Where Microsoft symbols come from for a numbered bc_version (NextMajor/NextMinor always use the insider artifacts). auto: the symbols feeds first; when they have no matching version (e.g. OnPrem cumulative updates 28.6 and up, which Microsoft publishes only as BC artifacts) and the OnPrem artifact index has bc_version, that artifact is downloaded (1-3 GB, cached on the agent). feed: the symbols feeds only. artifact: always the BC artifact of type bc_artifact_type; fails when bc_version is not in the artifact index.'
+    required: false
+    default: 'auto'
+  bc_artifact_type:
+    description: 'Artifact type for ms_symbols_source: artifact. Use OnPrem for on-premises cumulative updates.'
+    required: false
+    default: 'Sandbox'
   accept_insider_eula:
     description: 'Accept the Microsoft BC insider EULA for NextMajor/NextMinor.'
     required: false
@@ -247,6 +259,9 @@ runs:
           INPUT_BC_VERSION: ${{ inputs.bc_version }}
           INPUT_MS_SYMBOLS_FEED: ${{ inputs.ms_symbols_feed }}
           INPUT_MS_SYMBOLS_PAT: ${{ inputs.ms_symbols_pat }}
+          INPUT_MS_SYMBOLS_FALLBACK_FEED: ${{ inputs.ms_symbols_fallback_feed }}
+          INPUT_MS_SYMBOLS_SOURCE: ${{ inputs.ms_symbols_source }}
+          INPUT_BC_ARTIFACT_TYPE: ${{ inputs.bc_artifact_type }}
           INPUT_ACCEPT_INSIDER_EULA: ${{ inputs.accept_insider_eula }}
           INPUT_AUTO_RESOLVE_APPSOURCE_SYMBOLS: ${{ inputs.auto_resolve_appsource_symbols }}
           INPUT_APPSOURCE_SYMBOLS_FEED: ${{ inputs.appsource_symbols_feed }}

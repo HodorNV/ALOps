@@ -124,6 +124,7 @@ $P['ArtifactPath'] = Read-GitHubInput -Name 'artifact_path'
 $P['NavArtifactAppFilter'] = Read-GitHubInput -Name 'nav_artifact_app_filter'
 $P['BatchPublishFolder'] = Read-GitHubInput -Name 'batch_publish_folder'
 $P['FixedTag'] = Read-GitHubInput -Name 'fixed_tag'
+$P['TimeoutMinutes'] = Read-GitHubInput -Name 'timeout_minutes'
 $P['InstallAlAppNames'] = Read-GitHubInput -Name 'install_al_app_names'
 $P['PublisherAzureAdTenantId'] = Read-GitHubInput -Name 'publisher_azure_ad_tenant_id'
 

@@ -131,10 +131,14 @@ $P['SqlDatabase'] = Read-GitHubInput -Name 'sql_database'
 $P['SqlDatabaseUser'] = Read-GitHubInput -Name 'sql_database_user'
 $P['SqlBackupFile'] = Read-GitHubInput -Name 'sql_backup_file'
 $P['Licensefile'] = Read-GitHubInput -Name 'licensefile'
+if ([string]$P['Licensefile'] -match '^https?://[^?\s]+\?.+') { Protect-ALOpsSecret $P['Licensefile'] }
 $P['EncryptionKey'] = Read-GitHubInput -Name 'encryption_key'
 $P['Taskscheduler'] = Read-GitHubInput -Name 'taskscheduler'
 $P['KeyvaultPfxfile'] = Read-GitHubInput -Name 'keyvault_pfxfile'
+if ([string]$P['KeyvaultPfxfile'] -match '^https?://[^?\s]+\?.+') { Protect-ALOpsSecret $P['KeyvaultPfxfile'] }
 $P['KeyvaultClientid'] = Read-GitHubInput -Name 'keyvault_clientid'
+$P['AddinsPath'] = Read-GitHubInput -Name 'addins_path'
+$P['AddinsExclude'] = Read-GitHubInput -Name 'addins_exclude'
 
 $P['IgnoreNoContainerWarning'] = Read-GitHubInput -Name 'ignore_no_container_warning' -AsBool
 $P['DockerPull'] = Read-GitHubInput -Name 'docker_pull' -AsBool
@@ -144,6 +148,7 @@ $P['EnableSymbolLoading'] = Read-GitHubInput -Name 'enable_symbol_loading' -AsBo
 $P['EnableApiServices'] = Read-GitHubInput -Name 'enable_api_services' -AsBool
 $P['Multitenant'] = Read-GitHubInput -Name 'multitenant' -AsBool
 $P['KeyvaultPublisherValidation'] = Read-GitHubInput -Name 'keyvault_publisher_validation' -AsBool
+$P['InstallAddins'] = Read-GitHubInput -Name 'install_addins' -AsBool
 
 $P['DockerPassword'] = Read-GitHubInput -Name 'docker_password'
 if ($P['DockerPassword']) { Protect-ALOpsSecret $P['DockerPassword'] }

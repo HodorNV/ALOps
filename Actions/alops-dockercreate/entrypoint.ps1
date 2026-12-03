@@ -133,6 +133,7 @@ $P['MyScripts'] = Read-GitHubInput -Name 'my_scripts'
 $P['DockerRegistry'] = Read-GitHubInput -Name 'docker_registry'
 $P['DockerUsername'] = Read-GitHubInput -Name 'docker_username'
 $P['LicenseFile'] = Read-GitHubInput -Name 'license_file'
+if ([string]$P['LicenseFile'] -match '^https?://[^?\s]+\?.+') { Protect-ALOpsSecret $P['LicenseFile'] }
 
 $P['ForceCreateImage'] = Read-GitHubInput -Name 'force_create_image' -AsBool
 $P['IncludeTestToolkit'] = Read-GitHubInput -Name 'include_test_toolkit' -AsBool

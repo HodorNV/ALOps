@@ -127,6 +127,7 @@ $P['HsmDigestalgorithm'] = Read-GitHubInput -Name 'hsm_digestalgorithm'
 $P['ArtifactPath'] = Read-GitHubInput -Name 'artifact_path'
 $P['NavArtifactAppFilter'] = Read-GitHubInput -Name 'nav_artifact_app_filter'
 $P['PfxPath'] = Read-GitHubInput -Name 'pfx_path'
+if ([string]$P['PfxPath'] -match '^https?://[^?\s]+\?.+') { Protect-ALOpsSecret $P['PfxPath'] }
 $P['HsmSigningEndpoint'] = Read-GitHubInput -Name 'hsm_signing_endpoint'
 $P['HsmSigningAccount'] = Read-GitHubInput -Name 'hsm_signing_account'
 $P['HsmTrustedCertificateprofile'] = Read-GitHubInput -Name 'hsm_trusted_certificateprofile'

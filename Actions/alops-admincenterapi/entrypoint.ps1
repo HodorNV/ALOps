@@ -119,7 +119,6 @@ $P = @{}
 
 $P['AzureTenantId'] = Read-GitHubInput -Name 'azure_tenant_id'
 $P['AzureAppClientId'] = Read-GitHubInput -Name 'azure_app_client_id'
-$P['AzureAppClientCertificate'] = Read-GitHubInput -Name 'azure_app_client_certificate'
 $P['Username'] = Read-GitHubInput -Name 'username'
 $P['Checksecondsdelay'] = Read-GitHubInput -Name 'checksecondsdelay'
 $P['Maxtries'] = Read-GitHubInput -Name 'maxtries'
@@ -148,6 +147,8 @@ $P['ConfirmDeleteData'] = Read-GitHubInput -Name 'confirm_delete_data' -AsBool
 
 $P['AzureAppClientSecret'] = Read-GitHubInput -Name 'azure_app_client_secret'
 if ($P['AzureAppClientSecret']) { Protect-ALOpsSecret $P['AzureAppClientSecret'] }
+$P['AzureAppClientCertificate'] = Read-GitHubInput -Name 'azure_app_client_certificate'
+if ($P['AzureAppClientCertificate']) { Protect-ALOpsSecret $P['AzureAppClientCertificate'] }
 $P['AzureAppClientCertificatePassword'] = Read-GitHubInput -Name 'azure_app_client_certificate_password'
 if ($P['AzureAppClientCertificatePassword']) { Protect-ALOpsSecret $P['AzureAppClientCertificatePassword'] }
 $P['Password'] = Read-GitHubInput -Name 'password'

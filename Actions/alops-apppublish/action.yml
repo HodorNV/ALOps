@@ -66,6 +66,10 @@ inputs:
     description: 'Fixed container label. When set, uses this value to locate the Docker container instead of the build ID.'
     required: false
     default: ''
+  timeout_minutes:
+    description: 'Docker mode only. Maximum run time of the publish inside the container, in minutes; `0` = no limit. When it runs longer (for example a schema sync that hangs), the process in the container is stopped and the step fails. Whenever the publish fails or times out, the recent Business Central errors from the container''s event log are printed. Recommended: 30.'
+    required: false
+    default: '0'
   # --- testtool ---
   install_al_test_tool:
     description: 'Install AL test libraries and test runner from the BC server''s built-in apps.'
@@ -115,6 +119,7 @@ runs:
           INPUT_EXCLUDE_MICROSOFT_APPS: ${{ inputs.exclude_microsoft_apps }}
           INPUT_USEDOCKER: ${{ inputs.usedocker }}
           INPUT_FIXED_TAG: ${{ inputs.fixed_tag }}
+          INPUT_TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
           INPUT_INSTALL_AL_TEST_TOOL: ${{ inputs.install_al_test_tool }}
           INPUT_INSTALL_AL_APP_NAMES: ${{ inputs.install_al_app_names }}
           INPUT_STRICT_APP_NAMES: ${{ inputs.strict_app_names }}

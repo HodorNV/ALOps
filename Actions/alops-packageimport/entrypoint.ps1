@@ -123,7 +123,6 @@ $P['FixedTag'] = Read-GitHubInput -Name 'fixed_tag'
 $P['Authentication'] = Read-GitHubInput -Name 'authentication'
 $P['AzureTenantId'] = Read-GitHubInput -Name 'azure_tenant_id'
 $P['AzureAppClientId'] = Read-GitHubInput -Name 'azure_app_client_id'
-$P['AzureAppClientCertificate'] = Read-GitHubInput -Name 'azure_app_client_certificate'
 $P['Username'] = Read-GitHubInput -Name 'username'
 $P['ApiEndpoint'] = Read-GitHubInput -Name 'api_endpoint'
 $P['Apiversion'] = Read-GitHubInput -Name 'apiversion'
@@ -143,6 +142,8 @@ $P['FailOnPackageErrors'] = Read-GitHubInput -Name 'fail_on_package_errors' -AsB
 
 $P['AzureAppClientSecret'] = Read-GitHubInput -Name 'azure_app_client_secret'
 if ($P['AzureAppClientSecret']) { Protect-ALOpsSecret $P['AzureAppClientSecret'] }
+$P['AzureAppClientCertificate'] = Read-GitHubInput -Name 'azure_app_client_certificate'
+if ($P['AzureAppClientCertificate']) { Protect-ALOpsSecret $P['AzureAppClientCertificate'] }
 $P['AzureAppClientCertificatePassword'] = Read-GitHubInput -Name 'azure_app_client_certificate_password'
 if ($P['AzureAppClientCertificatePassword']) { Protect-ALOpsSecret $P['AzureAppClientCertificatePassword'] }
 $P['Password'] = Read-GitHubInput -Name 'password'

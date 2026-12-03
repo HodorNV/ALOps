@@ -38,7 +38,7 @@ inputs:
     required: false
     default: ''
   azure_app_client_certificate:
-    description: 'Path, base-64 encoded content, or certificate store reference (CERT:\...) of the certificate (.pfx) used instead of a client secret for Azure AD app authentication.'
+    description: 'Path, base-64 encoded content, or certificate store reference (CERT:\...) of the certificate (.pfx) used instead of a client secret for Azure AD app authentication. Store this in a secret variable.'
     required: false
     default: ''
   azure_app_client_certificate_password:

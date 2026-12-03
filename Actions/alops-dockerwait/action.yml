@@ -73,7 +73,7 @@ outputs:
     description: 'The container''s admin username.'
     value: ${{ steps.run.outputs.container_adminuser }}
   container_adminpassword:
-    description: 'The container''s admin password.'
+    description: 'The container''s admin password. Secret: masked in logs; on Azure DevOps a secret output variable (map it explicitly to use it as an environment variable).'
     value: ${{ steps.run.outputs.container_adminpassword }}
   container_navserverinstance:
     description: 'The NAV/BC server instance name.'

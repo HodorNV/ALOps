@@ -84,16 +84,17 @@ inputs:
     description: 'Certificate name in the Azure Key Vault.'
     required: false
     default: ''
+  # --- hsm_auth ---
   hsm_tenantid:
-    description: 'Azure AD tenant ID for service principal authentication. Leave empty for managed identity.'
+    description: 'Entra ID tenant ID of the service principal. All three of hsm_tenantid, hsm_clientid and hsm_client_secret set: service principal. All three empty: managed identity or the agent''s default Azure credentials. Only some of them set fails the task. Used by Key Vault and Trusted Signing.'
     required: false
     default: ''
   hsm_clientid:
-    description: 'Azure AD application (client) ID for service principal authentication. Leave empty for managed identity.'
+    description: 'Application (client) ID of the service principal. All three of hsm_tenantid, hsm_clientid and hsm_client_secret set: service principal. All three empty: managed identity or the agent''s default Azure credentials. Only some of them set fails the task. Used by Key Vault and Trusted Signing.'
     required: false
     default: ''
   hsm_client_secret:
-    description: 'Azure AD client secret for service principal authentication. Store this in a pipeline secret variable.'
+    description: 'Client secret of the service principal; store it in a secret variable. All three of hsm_tenantid, hsm_clientid and hsm_client_secret set: service principal. All three empty: managed identity or the agent''s default Azure credentials. Only some of them set fails the task. Used by Key Vault and Trusted Signing.'
     required: false
     default: ''
 
