@@ -127,7 +127,6 @@ $P['ApiVersion'] = Read-GitHubInput -Name 'api_version'
 $P['Environment'] = Read-GitHubInput -Name 'environment'
 $P['TargetEnvironment'] = Read-GitHubInput -Name 'target_environment'
 $P['TargetEnvironmentType'] = Read-GitHubInput -Name 'target_environment_type'
-$P['ApplicationInsightskey'] = Read-GitHubInput -Name 'application_insightskey'
 $P['SecurityGroupId'] = Read-GitHubInput -Name 'security_group_id'
 $P['UpdateWindowStart'] = Read-GitHubInput -Name 'update_window_start'
 $P['UpdateWindowEnd'] = Read-GitHubInput -Name 'update_window_end'
@@ -153,6 +152,8 @@ $P['AzureAppClientCertificatePassword'] = Read-GitHubInput -Name 'azure_app_clie
 if ($P['AzureAppClientCertificatePassword']) { Protect-ALOpsSecret $P['AzureAppClientCertificatePassword'] }
 $P['Password'] = Read-GitHubInput -Name 'password'
 if ($P['Password']) { Protect-ALOpsSecret $P['Password'] }
+$P['ApplicationInsightskey'] = Read-GitHubInput -Name 'application_insightskey'
+if ($P['ApplicationInsightskey']) { Protect-ALOpsSecret $P['ApplicationInsightskey'] }
 
 # ── Log Parameters ───────────────────────────────────────────────────────
 # Values can be customer-controlled (e.g. an inline script). Azure DevOps

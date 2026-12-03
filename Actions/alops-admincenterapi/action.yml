@@ -149,7 +149,7 @@ outputs:
     description: 'Environment platform version.'
     value: ${{ steps.run.outputs.ALOPS_BCSAASENV_PLATFORM }}
   ALOPS_BCSAASENV_INSIGHTKEY:
-    description: 'Environment Application Insights instrumentation key.'
+    description: 'Environment Application Insights connection string or instrumentation key. Secret: masked in logs; on Azure DevOps a secret output variable (map it explicitly to use it as an environment variable).'
     value: ${{ steps.run.outputs.ALOPS_BCSAASENV_INSIGHTKEY }}
   ALOPS_BCSAASENV_LOCATION:
     description: 'Environment location name.'
