@@ -93,6 +93,11 @@ inputs:
     required: false
     default: 'false'
 
+outputs:
+  artifact_OpenAPI_path:
+    description: 'Artifact ''OpenAPI'': The exported OpenAPI files (publish_artifacts). Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_OpenAPI_path }}
+
 runs:
   using: 'composite'
   steps:

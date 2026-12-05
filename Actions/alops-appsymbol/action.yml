@@ -46,6 +46,9 @@ outputs:
   symbol_artifact_array:
     description: 'Comma-separated list of all created symbol .app file paths.'
     value: ${{ steps.run.outputs.symbol_artifact_array }}
+  artifact_ALOpsSymbolArtifact_path:
+    description: 'Artifact ''ALOpsSymbolArtifact'': The symbol package. Named after artifact_name; this output exists for the default name. Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALOpsSymbolArtifact_path }}
 
 runs:
   using: 'composite'

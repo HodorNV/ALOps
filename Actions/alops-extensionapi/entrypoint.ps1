@@ -145,6 +145,7 @@ $P['AcceptIsvEula'] = Read-GitHubInput -Name 'accept_isv_eula' -AsBool
 $P['ForceDependencies'] = Read-GitHubInput -Name 'force_dependencies' -AsBool
 $P['Showdeploymentstatus'] = Read-GitHubInput -Name 'showdeploymentstatus' -AsBool
 $P['VerifyInstalled'] = Read-GitHubInput -Name 'verify_installed' -AsBool
+$P['FailOnNoApps'] = Read-GitHubInput -Name 'fail_on_no_apps' -AsBool
 
 $P['AzureAppClientSecret'] = Read-GitHubInput -Name 'azure_app_client_secret'
 if ($P['AzureAppClientSecret']) { Protect-ALOpsSecret $P['AzureAppClientSecret'] }

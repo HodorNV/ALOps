@@ -65,6 +65,10 @@ inputs:
     description: 'Force image rebuild even if the image already exists locally or in the registry.'
     required: false
     default: 'false'
+  image_max_age_days:
+    description: 'Rebuild a cached image that is older than this many days, so it picks up the current generic BC image (a fix in a newer generic image does not reach an image built earlier). 0 reuses a cached image whatever its age. The log always shows the age and generic image version of the image used.'
+    required: false
+    default: '0'
   my_scripts:
     description: 'Scripts to embed in the image''s c:\run\my folder. One path or URL per line. Supports | delimiter for backward compatibility.'
     required: false
@@ -141,6 +145,7 @@ runs:
           INPUT_USE_GENERIC_IMAGE: ${{ inputs.use_generic_image }}
           INPUT_MEMORY: ${{ inputs.memory }}
           INPUT_FORCE_CREATE_IMAGE: ${{ inputs.force_create_image }}
+          INPUT_IMAGE_MAX_AGE_DAYS: ${{ inputs.image_max_age_days }}
           INPUT_MY_SCRIPTS: ${{ inputs.my_scripts }}
           INPUT_DOCKER_REGISTRY: ${{ inputs.docker_registry }}
           INPUT_DOCKER_USERNAME: ${{ inputs.docker_username }}

@@ -125,13 +125,17 @@ inputs:
     default: 'true'
   # --- artifacts ---
   artifact_path:
-    description: 'Folder containing the .app files to deploy, scanned recursively and narrowed by `artifact_filter`. In `publish` mode the first matching .app file is deployed. In `batch` mode every matching .app file is deployed in dependency order. Empty uses the workspace folder.'
+    description: 'Folder containing the .app files to deploy, scanned recursively and narrowed by `artifact_filter`. In `publish` mode the first matching .app file is deployed. In `batch` mode every matching .app file is deployed in dependency order. Empty uses the workspace folder (the sources folder on Azure DevOps). In an Azure DevOps deployment job, pipeline artifacts are downloaded to `$(Pipeline.Workspace)`, not to the sources folder: set this to that folder, for example `$(Pipeline.Workspace)/drop`.'
     required: false
     default: ''
   artifact_filter:
     description: 'File-name glob that selects the .app files under `artifact_path`, for example `*.app` or `Hodor_*.app`. Applies to both `publish` and `batch` mode; in `batch` mode the dependency order of the selected apps is kept.'
     required: false
     default: '*.app'
+  fail_on_no_apps:
+    description: 'Fail the step when no .app file matches `artifact_filter` under `artifact_path`, in `publish` and `batch` mode. When disabled, `publish` mode logs the folder and the filter and succeeds, and `batch` mode logs them as a warning. The default becomes `true` in the next major version.'
+    required: false
+    default: 'false'
   # --- altool ---
   altool_package_version:
     description: 'Version of the ALTool NuGet package to install for app metadata extraction. Required for publish and batch interactions. Leave empty to skip installation (get interaction only). Packages that only contain a net10.0 build (30.0.47 and later) need the ASP.NET Core 10 runtime on the agent.'
@@ -187,4 +191,5 @@ runs:
           INPUT_VERIFY_INSTALLED: ${{ inputs.verify_installed }}
           INPUT_ARTIFACT_PATH: ${{ inputs.artifact_path }}
           INPUT_ARTIFACT_FILTER: ${{ inputs.artifact_filter }}
+          INPUT_FAIL_ON_NO_APPS: ${{ inputs.fail_on_no_apps }}
           INPUT_ALTOOL_PACKAGE_VERSION: ${{ inputs.altool_package_version }}

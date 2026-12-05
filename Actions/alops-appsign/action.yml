@@ -105,6 +105,9 @@ outputs:
   signed_artifact_paths:
     description: 'Comma-separated list of all signed .app file paths.'
     value: ${{ steps.run.outputs.signed_artifact_paths }}
+  artifact_ALOpsSignedApps_path:
+    description: 'Artifact ''ALOpsSignedApps'': The signed .app files (publishartifact). Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALOpsSignedApps_path }}
 
 runs:
   using: 'composite'

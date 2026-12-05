@@ -9,9 +9,9 @@ branding:
 inputs:
   # --- altool ---
   altool_package_version:
-    description: 'Version of the microsoft.dynamics.businesscentral.development.tools NuGet package. Pin to a specific version for reproducible builds. Packages that only contain a net10.0 build (30.0.47 and later) need the ASP.NET Core 10 runtime on the agent, and PowerShell 7.6 or later when bc_version is NextMajor or NextMinor.'
+    description: 'Version of the microsoft.dynamics.businesscentral.development.tools NuGet package. Pin to a specific version for reproducible builds. The default 18.0.33.65164-beta is the same for every ALOps task that installs altool and needs the ASP.NET Core 8 runtime on the agent; set 17.0.30.49729-beta to keep the previous compiler default. Packages that only contain a net10.0 build (30.0.47 and later) need the ASP.NET Core 10 runtime on the agent, and PowerShell 7.6 or later when bc_version is NextMajor or NextMinor.'
     required: true
-    default: '17.0.30.49729-beta'
+    default: '18.0.33.65164-beta'
   # --- compilation ---
   compilation_mode:
     description: 'Serial: compiles one app at a time. Parallel: uses workspace compile for concurrency.'
@@ -121,7 +121,7 @@ inputs:
     required: false
     default: 'Sandbox'
   accept_insider_eula:
-    description: 'Accept the Microsoft BC insider EULA for NextMajor/NextMinor.'
+    description: 'Required for bc_version NextMajor/NextMinor: by setting this you accept the Microsoft BC insider EULA (https://go.microsoft.com/fwlink/?linkid=2245051). When it is false, this release still accepts the EULA and logs a warning; from the next release the compile fails.'
     required: false
     default: 'false'
   auto_resolve_appsource_symbols:
@@ -150,6 +150,10 @@ inputs:
     required: false
     default: 'false'
   # --- publishing ---
+  publish_logs:
+    description: 'Publish compile logs as build artifacts: the ALC error log (''ALCErrorLog'', when ''alc_error_log'' is on), and in Parallel mode the per-project logs (''ALOpsCompileLogs'') and the workspace map (''ALOpsWorkspaceMap''). ''publishartifact'' covers only the .app files. Turn this off to keep the logs on the agent.'
+    required: false
+    default: 'true'
   publishxlif:
     description: 'Publish generated XLIF translation files (*.g.xlf) as a build artifact named ''ALOpsXLIF''. Enables the ''TranslationFile'' compiler feature.'
     required: false
@@ -226,6 +230,21 @@ outputs:
   build_version:
     description: 'The computed app version (when updatebuildnumber is true).'
     value: ${{ steps.run.outputs.build_version }}
+  artifact_ALOpsArtifact_path:
+    description: 'Artifact ''ALOpsArtifact'': The compiled .app files (publishartifact). Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALOpsArtifact_path }}
+  artifact_ALOpsXLIF_path:
+    description: 'Artifact ''ALOpsXLIF'': Generated *.g.xlf translation files (publishxlif). Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALOpsXLIF_path }}
+  artifact_ALCErrorLog_path:
+    description: 'Artifact ''ALCErrorLog'': Per-app ALC error log (alc_error_log and publish_logs). Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALCErrorLog_path }}
+  artifact_ALOpsCompileLogs_path:
+    description: 'Artifact ''ALOpsCompileLogs'': Per-project altool logs in Parallel mode (publish_logs). Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALOpsCompileLogs_path }}
+  artifact_ALOpsWorkspaceMap_path:
+    description: 'Artifact ''ALOpsWorkspaceMap'': The altool workspace map in Parallel mode (publish_logs). Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALOpsWorkspaceMap_path }}
 
 runs:
   using: 'composite'
@@ -269,6 +288,7 @@ runs:
           INPUT_PRINTAPPMANIFEST: ${{ inputs.printappmanifest }}
           INPUT_OUTPUTALCLOGS: ${{ inputs.outputalclogs }}
           INPUT_ALC_ERROR_LOG: ${{ inputs.alc_error_log }}
+          INPUT_PUBLISH_LOGS: ${{ inputs.publish_logs }}
           INPUT_PUBLISHXLIF: ${{ inputs.publishxlif }}
           INPUT_OUTPUTPATH: ${{ inputs.outputpath }}
           INPUT_TRACK_SOURCE_BUILD_METADATA: ${{ inputs.track_source_build_metadata }}

@@ -164,6 +164,7 @@ $P['AutoResolveAppsourceSymbols'] = Read-GitHubInput -Name 'auto_resolve_appsour
 $P['Printappmanifest'] = Read-GitHubInput -Name 'printappmanifest' -AsBool
 $P['Outputalclogs'] = Read-GitHubInput -Name 'outputalclogs' -AsBool
 $P['AlcErrorLog'] = Read-GitHubInput -Name 'alc_error_log' -AsBool
+$P['PublishLogs'] = Read-GitHubInput -Name 'publish_logs' -AsBool
 $P['Publishxlif'] = Read-GitHubInput -Name 'publishxlif' -AsBool
 $P['TrackSourceBuildMetadata'] = Read-GitHubInput -Name 'track_source_build_metadata' -AsBool
 $P['Publishartifact'] = $true

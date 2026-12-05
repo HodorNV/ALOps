@@ -125,6 +125,9 @@ outputs:
   ALOPS_PACKAGEIMPORT_REPORT_PATH:
     description: 'Path to generated XUnit test report.'
     value: ${{ steps.run.outputs.ALOPS_PACKAGEIMPORT_REPORT_PATH }}
+  artifact_ALOpsPackageImport_TestReport_path:
+    description: 'Artifact ''ALOpsPackageImport_TestReport'': The RapidStart test report (publish_test_report). Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALOpsPackageImport_TestReport_path }}
 
 runs:
   using: 'composite'
