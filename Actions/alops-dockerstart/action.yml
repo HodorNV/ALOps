@@ -142,7 +142,17 @@ inputs:
   addins_exclude:
     description: 'DLLs that are not add-ins, separated by new lines, commas or spaces. An entry ending in `.dll` is a file name pattern (wildcards allowed); any other entry is a folder name pattern that skips every DLL below a folder with that name. The default skips code analyzers (`.alcops`, `*Cop.dll`, `ALCops.*.dll`, `Microsoft.Dynamics.Nav.*.dll`) and build, package and tool folders. Set it to empty to copy every DLL.'
     required: false
-    default: '.alcops .alpackages .ALOPSCache .git bin obj node_modules *Cop.dll ALCops.*.dll Microsoft.Dynamics.Nav.*.dll'
+    default: |-
+      .alcops
+      .alpackages
+      .ALOPSCache
+      .git
+      bin
+      obj
+      node_modules
+      *Cop.dll
+      ALCops.*.dll
+      Microsoft.Dynamics.Nav.*.dll
 
 outputs:
   container_id:

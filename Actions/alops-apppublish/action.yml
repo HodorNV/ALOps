@@ -78,7 +78,14 @@ inputs:
   install_al_app_names:
     description: 'Names of test library apps to install (one per line). These are matched against the built-in apps on the BC server.'
     required: false
-    default: 'Tests-TestLibraries System Application Test System Application Test Library Any Library Assert Library Variable Storage Test Runner'
+    default: |-
+      Tests-TestLibraries
+      System Application Test
+      System Application Test Library
+      Any
+      Library Assert
+      Library Variable Storage
+      Test Runner
   strict_app_names:
     description: 'Only install the exact apps listed in Test App Names. When disabled, version-specific test apps may be added automatically.'
     required: false
