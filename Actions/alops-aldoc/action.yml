@@ -1,0 +1,135 @@
+name: 'ALOpsALDoc'
+description: 'Generate reference documentation from compiled AL .app files with aldoc, and optionally a static HTML site with DocFx.'
+author: 'Hodor'
+
+branding:
+  icon: 'package'
+  color: 'blue'
+
+inputs:
+  # --- aldoc ---
+  aldoc_operation:
+    description: 'full: aldoc init with every app, then aldoc build per app. fullwithdocfx: full, then a DocFx site. init: only create the DocFx project (docfx.json, aldoc.json, templates). build: only generate the reference articles into an output folder that init already created (for a docs project kept in the repository). refresh: update the AL DocFx templates of an existing project to this aldoc version.'
+    required: false
+    default: 'full'
+  output_path:
+    description: 'Folder of the DocFx project aldoc writes to; created when missing. Leave empty for <workspace>/aldoc_output. full does not empty the folder: use a fresh folder, or articles of removed objects stay.'
+    required: false
+    default: ''
+  site_title:
+    description: 'Title shown in the site header (_appName and _appTitle in docfx.json), set after aldoc init. Leave empty to keep aldoc''s default (Documentation).'
+    required: false
+    default: ''
+  flatten_namespaces:
+    description: 'Show namespaces as a flat list in the table of contents (aldoc --flattennamespaces).'
+    required: false
+    default: 'false'
+  ignore_folders:
+    description: 'Do not use the folder structure as modules (aldoc --ignorefolders).'
+    required: false
+    default: 'false'
+  include_internals:
+    description: 'Include internal symbols in the documentation (aldoc --includeinternals).'
+    required: false
+    default: 'false'
+  overwrite_folder:
+    description: 'Folder with overwrite files: Markdown that aldoc injects into the generated articles (aldoc --overwritefolder). See ''Overwriting help with the ALDoc tool'' on Microsoft Learn.'
+    required: false
+    default: ''
+  log_level:
+    description: 'aldoc log level (--loglevel).'
+    required: false
+    default: 'Info'
+  log_file_path:
+    description: 'Optional file for the aldoc processing log (--logfilepath). Every aldoc command of the step appends to it, one JSON object per line.'
+    required: false
+    default: ''
+  fail_on_warnings:
+    description: 'Fail the task when aldoc reports warnings, such as ''Referenced module not loaded'' for a missing symbol.'
+    required: false
+    default: 'false'
+  # --- source ---
+  app_file:
+    description: 'The .app files to document: a file, a wildcard pattern such as $(Build.ArtifactStagingDirectory)/*.app, or a folder. A folder means every .app below it, except in folders whose name starts with a dot (.alpackages, .git) and Microsoft_*.app symbol files. Several separated by comma or newline. Leave empty to search the workspace folder. Ignored when use_alops_compiler_apps is on.'
+    required: false
+    default: ''
+  use_alops_compiler_apps:
+    description: 'Document the apps a preceding ALOps App Compiler step built (ALOPS_COMPILE_ARTIFACT_ARRAY) instead of app_file.'
+    required: false
+    default: 'false'
+  package_cache_path:
+    description: 'Folder(s) with the symbol .app files the documented apps depend on, comma-separated (not recursive), the same as alcachepath of ALOps App Compiler. Leave empty for the working folder. The documented apps are always added, so references between them resolve. aldoc reads one folder, so the task combines several into one temporary folder.'
+    required: false
+    default: ''
+  assembly_probing_paths:
+    description: 'Folders with .NET assemblies the apps depend on, one per line or comma-separated (aldoc --assemblyprobingpath).'
+    required: false
+    default: ''
+  # --- docfx ---
+  docfx_build:
+    description: 'Run docfx build on <output_path>/docfx.json after aldoc, producing a static site in <output_path>/_site. Same as operation fullwithdocfx; also works after build and refresh.'
+    required: false
+    default: 'false'
+  docfx_version:
+    description: 'DocFx version the task installs into the agent tool cache with ''dotnet tool install'' (needs the .NET SDK on the agent). ALDoc only works with DocFx 2.70.0 or lower. Leave empty to use the docfx found on PATH instead.'
+    required: false
+    default: '2.70.0'
+  # --- output ---
+  publishartifact:
+    description: 'Publish the output folder as a build artifact, and the DocFx site (when built) as <artifact_name>_Site.'
+    required: false
+    default: 'true'
+  artifact_name:
+    description: 'Name of the artifact with the output folder. The site artifact is named <artifact_name>_Site.'
+    required: false
+    default: 'ALDocOutput'
+  # --- altool ---
+  altool_package_version:
+    description: 'Version of the microsoft.dynamics.businesscentral.development.tools NuGet package that contains aldoc. The default 18.0.33.65164-beta is the same for every ALOps task that installs altool. Packages that only contain a net10.0 build (30.0.47 and later) need the ASP.NET Core 10 runtime on the agent.'
+    required: true
+    default: '18.0.33.65164-beta'
+
+outputs:
+  output_path:
+    description: 'The DocFx project folder aldoc wrote to (also pipeline variable ALOPS_ALDOC_OUTPUT_PATH).'
+    value: ${{ steps.run.outputs.output_path }}
+  site_path:
+    description: 'The static site built by DocFx; empty when no site was built (also ALOPS_ALDOC_SITE_PATH).'
+    value: ${{ steps.run.outputs.site_path }}
+  app_count:
+    description: 'Number of .app files documented.'
+    value: ${{ steps.run.outputs.app_count }}
+  artifact_ALDocOutput_path:
+    description: 'Artifact ''ALDocOutput'': The DocFx project folder (publishartifact). Named after artifact_name; this entry is for the default name. Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALDocOutput_path }}
+  artifact_ALDocOutput_Site_path:
+    description: 'Artifact ''ALDocOutput_Site'': The static DocFx site, when one was built. Named <artifact_name>_Site. Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALDocOutput_Site_path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: ALOps AL Documentation
+      id: run
+      shell: pwsh
+      run: ${{ github.action_path }}/entrypoint.ps1
+      env:
+          INPUT_ALDOC_OPERATION: ${{ inputs.aldoc_operation }}
+          INPUT_OUTPUT_PATH: ${{ inputs.output_path }}
+          INPUT_SITE_TITLE: ${{ inputs.site_title }}
+          INPUT_FLATTEN_NAMESPACES: ${{ inputs.flatten_namespaces }}
+          INPUT_IGNORE_FOLDERS: ${{ inputs.ignore_folders }}
+          INPUT_INCLUDE_INTERNALS: ${{ inputs.include_internals }}
+          INPUT_OVERWRITE_FOLDER: ${{ inputs.overwrite_folder }}
+          INPUT_LOG_LEVEL: ${{ inputs.log_level }}
+          INPUT_LOG_FILE_PATH: ${{ inputs.log_file_path }}
+          INPUT_FAIL_ON_WARNINGS: ${{ inputs.fail_on_warnings }}
+          INPUT_APP_FILE: ${{ inputs.app_file }}
+          INPUT_USE_ALOPS_COMPILER_APPS: ${{ inputs.use_alops_compiler_apps }}
+          INPUT_PACKAGE_CACHE_PATH: ${{ inputs.package_cache_path }}
+          INPUT_ASSEMBLY_PROBING_PATHS: ${{ inputs.assembly_probing_paths }}
+          INPUT_DOCFX_BUILD: ${{ inputs.docfx_build }}
+          INPUT_DOCFX_VERSION: ${{ inputs.docfx_version }}
+          INPUT_PUBLISHARTIFACT: ${{ inputs.publishartifact }}
+          INPUT_ARTIFACT_NAME: ${{ inputs.artifact_name }}
+          INPUT_ALTOOL_PACKAGE_VERSION: ${{ inputs.altool_package_version }}

@@ -25,10 +25,22 @@ inputs:
     description: 'Optional VS Code `.code-workspace` file that selects which AL projects are compiled, in Serial and Parallel mode: only projects inside its `folders` entries (relative to the workspace file) are compiled. Projects are still discovered under `alsourcepath`; other settings in the file are ignored. Apps that a selected project depends on but that are left out must be available as symbol `.app` files in `alcachepath` or the working folder. Can be set from a pipeline variable. Empty: every project found is compiled.'
     required: false
     default: ''
-  alcachepath:
-    description: 'Folder(s) containing symbol .app files. Comma-separated for several folders (not recursive - list each folder). Do not wrap entries in quotes. Defaults to the working folder when empty. Symbols downloaded by auto_resolve_* go to the first folder.'
+  compile_selection:
+    description: 'Which AL projects to compile, on top of `workspace_file`. `all`: every project. `changed`: only projects with files changed since `changed_since`. `changed_and_dependents`: those plus every project that depends on them (app.json dependencies, transitively), so a change in a base app also recompiles its dependents. A changed file outside every project (a ruleset, a pipeline file) compiles every project; a changed `directory.app.props.json` selects the projects it governs. Needs the git history of the base commit (`fetchDepth: 0` / `fetch-depth: 0`); without it, every project is compiled with a warning. Skipped projects that a compiled project depends on must be available as `.app` files in `alcachepath` (for example the artifact of the last build); the step fails up front when one is missing.'
+    required: false
+    default: 'all'
+  changed_since:
+    description: 'Base for `compile_selection`: a branch, tag or commit. Files are compared from the merge base of this commit and HEAD. Empty: the target branch of the pull request; outside a pull request build every project is compiled. Example: the commit of the last successful build.'
     required: false
     default: ''
+  alcachepath:
+    description: 'Folder(s) containing symbol .app files. Comma-separated for several folders (not recursive - list each folder). Do not wrap entries in quotes. Defaults to the working folder when empty. Symbols downloaded by auto_resolve_* go to the first folder. With package_cache_mode ''dependencies'' the compiler gets only the apps the projects need from these folder(s).'
+    required: false
+    default: ''
+  package_cache_mode:
+    description: 'Which .app files the compiler reads. The compiler opens every package in its package cache, needed or not, which can add minutes to a compile when the cache is the whole working folder. dependencies (default): a temporary folder with only the apps the projects need, transitively (from alcachepath or the working folder, Microsoft and AppSource symbols, and apps compiled earlier in this step); the log lists the apps kept and skipped, and the folder is removed when the step ends. all: alcachepath (or the working folder) as it is, the behaviour before this input existed. Set ''all'' when a compile fails on a missing dependency that is in those folders.'
+    required: false
+    default: 'dependencies'
   maxcpucount:
     description: 'Maximum concurrent compilations in parallel mode. Defaults to logical processor count.'
     required: false
@@ -60,11 +72,11 @@ inputs:
     default: ''
   # --- analysis ---
   alcodeanalyzer:
-    description: 'Comma-separated list of code analyzers. Built-in: `CodeCop`, `UICop`, `AppSourceCop`, `PTECop` (alias `PerTenantExtensionCop`). Use `NONE` to disable. A path to a custom analyzer DLL is also accepted, but only in `Serial` compilation mode. When empty in `Serial` mode, the analyzers in `al.codeAnalyzers` of each project''s `.vscode/settings.json` are used, unless `al.enableCodeAnalysis` is `false`.'
+    description: 'Comma-separated list of code analyzers. Built-in: `CodeCop`, `UICop`, `AppSourceCop`, `PTECop` (alias `PerTenantExtensionCop`). Use `NONE` to disable. A path or file name of a custom analyzer DLL is also accepted; in `Parallel` compilation mode it needs altool 18.0 or later. When empty, the analyzers in `al.codeAnalyzers` of each project''s `.vscode/settings.json` are used, unless `al.enableCodeAnalysis` is `false`. `Parallel` mode runs one list for all projects, so their settings must name the same analyzers.'
     required: false
     default: ''
   ruleset:
-    description: 'Path or URL to a .ruleset.json file for code analysis. A ruleset set here that cannot be downloaded or found fails the build. Empty: use al.ruleSetPath from .vscode/settings.json (a missing file there only warns). NONE: compile without a ruleset.'
+    description: 'Path or URL to a .ruleset.json file for code analysis. A ruleset set here that cannot be downloaded or found fails the build. Empty: use al.ruleSetPath from .vscode/settings.json (a missing file there only warns). NONE: compile without a ruleset. A URL with a query string (SAS token) is masked in the log.'
     required: false
     default: ''
   failonwarnings:
@@ -83,6 +95,22 @@ inputs:
     description: 'Allow rulesets to import other rulesets via include/exclude paths.'
     required: false
     default: 'true'
+  breaking_change_check:
+    description: 'Compare each app with its previous release and fail the build on breaking changes (AppSourceCop rules such as AS0002 removed field and AS0018 removed public procedure). The previous release comes from breaking_change_baseline; for this compile it is written into the project''s AppSourceCop.json (name, publisher, version, baselinePackageCachePath, other settings kept) together with a temporary baseline folder, and the file is restored afterwards. AppSourceCop must be one of the code analyzers, or the step fails. An app without a previous release (its first version) is reported as not checked and passes. Breaking changes are listed in the log and the run summary. none: no change to the compile.'
+    required: false
+    default: 'none'
+  breaking_change_baseline:
+    description: 'Where the previous release comes from, for breaking_change_check. A NuGet feed URL (v2 or v3): the feed ALOpsNuGetPublish@3 publishes released apps to (package id `<publisher>.<name>.<appid>`; other ids are found by searching the app id on v3 feeds). A folder (searched recursively for .app files by app id), for example a pipeline artifact of the release pipeline downloaded in an earlier step. AppSource: the public AppSourceSymbols feed, which holds the symbols of the versions published on AppSource.'
+    required: false
+    default: ''
+  breaking_change_baseline_pat:
+    description: 'Token for a breaking_change_baseline feed that needs authentication, for example an Azure Artifacts PAT with Packaging (read) or $(System.AccessToken).'
+    required: false
+    default: ''
+  breaking_change_baseline_version:
+    description: 'Which previous release is the baseline. latest (default): the highest released version lower than the version this step builds (pre-release versions are skipped). A version such as 2.1.0.0: exactly that version; the step fails when an app does not have it.'
+    required: false
+    default: 'latest'
   # --- symbols ---
   auto_resolve_ms_symbols:
     description: 'Download missing MS symbols from the MSSymbols NuGet feed (BC artifacts for NextMajor/NextMinor; see ms_symbols_source for OnPrem cumulative updates).'
@@ -134,6 +162,23 @@ inputs:
     default: 'https://dynamicssmb2.pkgs.visualstudio.com/DynamicsBCPublicFeeds/_packaging/AppSourceSymbols/nuget/v3/index.json'
   appsource_symbols_pat:
     description: 'PAT for authenticated AppSourceSymbols feed access.'
+    required: false
+    default: ''
+  # --- nugetfeeds ---
+  nuget_feeds:
+    description: 'NuGet feeds (v3 service index or v2 URL) for dependencies that are not Microsoft apps, one per line or comma-separated. A dependency missing from alcachepath and the working folder is looked up on these feeds in order, before the AppSource symbols feed: by the package id ALOpsNuGetPublish@3 and BcContainerHelper use (`<publisher>.<name>.<appid>`), else by searching the feed for the app id. The latest released version with the major of the app.json version (at or above it) is taken, else the latest released version above it; pre-release and `-RT` runtime packages are skipped. The package''s own NuGet dependencies come along. Credentials: `nuget_username` / `nuget_password`; write `NAME=<url>` to give a feed its own credential from the variables `ALOPS_NUGET_<NAME>_USERNAME` and `ALOPS_NUGET_<NAME>_PASSWORD` (map secret variables into the step with `env:`), or `none=<url>` for an anonymous feed.'
+    required: false
+    default: ''
+  nuget_spec_file:
+    description: 'Optional nuget.json spec file of ALOpsNuGetDownload@3. Its feeds, with the `credential` each one names, are used as private feeds after the `nuget_feeds` entries; its package lists are ignored here. One file serves both steps. Relative paths resolve from the working folder.'
+    required: false
+    default: ''
+  nuget_username:
+    description: 'Username for the private feeds that do not name their own credential. Empty: `ALOPS_NUGET_USERNAME`, else any value (Azure Artifacts ignores it).'
+    required: false
+    default: ''
+  nuget_password:
+    description: 'Password or PAT for the private feeds that do not name their own credential, sent as basic authentication. Azure Artifacts: a PAT with Packaging (read), or `$(System.AccessToken)` when the build identity can read the feed. Empty: `ALOPS_NUGET_PASSWORD`, else anonymous.'
     required: false
     default: ''
   # --- diagnostics ---
@@ -230,6 +275,9 @@ outputs:
   build_version:
     description: 'The computed app version (when updatebuildnumber is true).'
     value: ${{ steps.run.outputs.build_version }}
+  contains_tests:
+    description: 'true when an app compiled by this step has a test codeunit, else false. The step also sets the pipeline variable ALOPS_CONTAINS_TESTS, which stays true for the rest of the job once a compile step set it to true.'
+    value: ${{ steps.run.outputs.contains_tests }}
   artifact_ALOpsArtifact_path:
     description: 'Artifact ''ALOpsArtifact'': The compiled .app files (publishartifact). Path of the last file published under this name; upload it with actions/upload-artifact.'
     value: ${{ steps.run.outputs.artifact_ALOpsArtifact_path }}
@@ -258,7 +306,10 @@ runs:
           INPUT_COMPILATION_MODE: ${{ inputs.compilation_mode }}
           INPUT_ALSOURCEPATH: ${{ inputs.alsourcepath }}
           INPUT_WORKSPACE_FILE: ${{ inputs.workspace_file }}
+          INPUT_COMPILE_SELECTION: ${{ inputs.compile_selection }}
+          INPUT_CHANGED_SINCE: ${{ inputs.changed_since }}
           INPUT_ALCACHEPATH: ${{ inputs.alcachepath }}
+          INPUT_PACKAGE_CACHE_MODE: ${{ inputs.package_cache_mode }}
           INPUT_MAXCPUCOUNT: ${{ inputs.maxcpucount }}
           INPUT_ALC_CONTINUE_BUILD_ON_ERROR: ${{ inputs.alc_continue_build_on_error }}
           INPUT_ADDITIONAL_PROBING_PATHS: ${{ inputs.additional_probing_paths }}
@@ -272,6 +323,10 @@ runs:
           INPUT_FAIL_ON_ANY: ${{ inputs.fail_on_any }}
           INPUT_IGNORE_PRAGMA: ${{ inputs.ignore_pragma }}
           INPUT_ENABLE_EXTERNAL_RULESETS: ${{ inputs.enable_external_rulesets }}
+          INPUT_BREAKING_CHANGE_CHECK: ${{ inputs.breaking_change_check }}
+          INPUT_BREAKING_CHANGE_BASELINE: ${{ inputs.breaking_change_baseline }}
+          INPUT_BREAKING_CHANGE_BASELINE_PAT: ${{ inputs.breaking_change_baseline_pat }}
+          INPUT_BREAKING_CHANGE_BASELINE_VERSION: ${{ inputs.breaking_change_baseline_version }}
           INPUT_AUTO_RESOLVE_MS_SYMBOLS: ${{ inputs.auto_resolve_ms_symbols }}
           INPUT_FORCE_DOWNLOAD_MSSYMBOLS: ${{ inputs.force_download_mssymbols }}
           INPUT_BC_LOCALIZATION: ${{ inputs.bc_localization }}
@@ -285,6 +340,10 @@ runs:
           INPUT_AUTO_RESOLVE_APPSOURCE_SYMBOLS: ${{ inputs.auto_resolve_appsource_symbols }}
           INPUT_APPSOURCE_SYMBOLS_FEED: ${{ inputs.appsource_symbols_feed }}
           INPUT_APPSOURCE_SYMBOLS_PAT: ${{ inputs.appsource_symbols_pat }}
+          INPUT_NUGET_FEEDS: ${{ inputs.nuget_feeds }}
+          INPUT_NUGET_SPEC_FILE: ${{ inputs.nuget_spec_file }}
+          INPUT_NUGET_USERNAME: ${{ inputs.nuget_username }}
+          INPUT_NUGET_PASSWORD: ${{ inputs.nuget_password }}
           INPUT_PRINTAPPMANIFEST: ${{ inputs.printappmanifest }}
           INPUT_OUTPUTALCLOGS: ${{ inputs.outputalclogs }}
           INPUT_ALC_ERROR_LOG: ${{ inputs.alc_error_log }}

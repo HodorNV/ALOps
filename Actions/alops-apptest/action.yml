@@ -1,0 +1,237 @@
+name: 'ALOpsAppTest'
+description: 'Run AL tests in a Business Central container or on a server, with test discovery, disabled tests, JUnit / xUnit / TRX results and code coverage.'
+author: 'Hodor'
+
+branding:
+  icon: 'package'
+  color: 'blue'
+
+inputs:
+  # --- target ---
+  usedocker:
+    description: 'Run the tests inside the build''s Business Central container (ALOps Docker Start). Off: run them against the server in `bc_webclient_url`.'
+    required: false
+    default: 'false'
+  fixed_tag:
+    description: 'Docker: the fixed container label, when the container was started with one. Empty: the container of this build.'
+    required: false
+    default: ''
+  bc_webclient_url:
+    description: 'The Business Central web client URL, such as `https://bcserver/BC/`. Required without Docker. Docker: empty = the URL from the container log.'
+    required: false
+    default: ''
+  tenant:
+    description: 'Tenant to run the tests in.'
+    required: false
+    default: 'default'
+  companyname:
+    description: 'Exact company name. Empty: the user''s default company.'
+    required: false
+    default: ''
+  profile:
+    description: 'Profile (role) for the test session. Empty: the user''s default profile.'
+    required: false
+    default: ''
+  bc_client_dll_path:
+    description: 'Without Docker: `Microsoft.Dynamics.Framework.UI.Client.dll` of the server''s Business Central version (its `Test Assemblies` folder), or the folder that holds it. Empty: `C:\Test Assemblies` on the agent. Docker: not used, the container''s own copy is used.'
+    required: false
+    default: ''
+  # --- auth ---
+  bc_authentication:
+    description: 'How the test session signs in. Docker with an empty user name: the container decides (Windows authentication, or its admin user from the container log).'
+    required: false
+    default: 'NavUserPassword'
+  bc_username:
+    description: 'Business Central user (NavUserPassword). The user needs the SUPER permission set. Docker: empty = the container admin.'
+    required: false
+    default: ''
+  bc_password:
+    description: 'Password of the user, or the access token for AAD. Use a secret variable. It reaches the test runner through its environment, never on a command line.'
+    required: false
+    default: ''
+  # --- selection ---
+  artifact_path:
+    description: 'Folder with the build''s .app files; the test apps among them are found from their symbols and run by extension id. Empty: the apps of a preceding ALOps App Compiler step (ALOPS_COMPILE_ARTIFACT_ARRAY), else the workspace. Folders starting with a dot and Microsoft_*.app files are skipped.'
+    required: false
+    default: ''
+  artifact_filter:
+    description: 'File name filter for the .app files of the discovery.'
+    required: false
+    default: '*.app'
+  extension_ids:
+    description: 'App ids to run, one per line. Set: no discovery; use it for test apps that are not among the build''s files, such as Microsoft''s. Cannot be combined with testsuite or codeunit_filter.'
+    required: false
+    default: ''
+  testsuite:
+    description: 'Run this test suite (for example one filled by an install codeunit) instead of the discovered apps. With codeunit_filter, the suite is filled with that codeunit range from every installed app.'
+    required: false
+    default: ''
+  codeunit_filter:
+    description: 'Codeunit ids, such as `50100..50149|50160`. With the discovered test apps, only their test codeunits in this filter run (ids and ranges only). With testsuite, the filter runs on the test page as is.'
+    required: false
+    default: ''
+  method_filter:
+    description: 'Test method names to run, in Business Central filter syntax, such as `Test*|Other*`.'
+    required: false
+    default: ''
+  disabled_tests:
+    description: 'Tests that must not run: a DisabledTests.json file, a folder of them (the AL-Go `DisabledTests` folder), a wildcard pattern or a URL. Format: `[{ "codeunitName": "...", "method": "..." }]`; method `*` disables the whole codeunit. A path that finds nothing fails the step.'
+    required: false
+    default: ''
+  test_runner_codeunit_id:
+    description: 'Test runner codeunit: 130450 (isolation per codeunit) or 130451 (isolation disabled). Empty: the suite''s runner.'
+    required: false
+    default: ''
+  test_page:
+    description: 'Test page id. Only pages with the contract of page 130455 (Command Line Test Tool) are supported.'
+    required: false
+    default: '130455'
+  # --- behaviour ---
+  failed_test_action:
+    description: 'What failed tests (and a run without tests) do to the step: Error fails it, Warning makes it succeed with issues, Ignore leaves it green. ALOpsAppTest@1 defaulted to Warning. A run that does not complete (connection, time limit) always fails the step.'
+    required: false
+    default: 'Error'
+  allow_zero_tests:
+    description: 'Do not treat a run without tests as a failure. Alternative: run the step only when ALOPS_CONTAINS_TESTS is true.'
+    required: false
+    default: 'false'
+  rerun_failed_tests:
+    description: 'Rerun failed tests up to this many times (0-3). Each rerun opens a new session and runs only the failed methods, codeunit by codeunit. The last attempt counts: a test that passes on a rerun counts as passed and is reported as flaky (warning, summary, output `tests_flaky`); a test that fails every attempt stays failed. Reruns count towards `timeout_minutes`.'
+    required: false
+    default: '0'
+  test_timeout_minutes:
+    description: 'Maximum run time of one test codeunit. When it is exceeded the codeunit fails and the run stops.'
+    required: false
+    default: '60'
+  timeout_minutes:
+    description: 'Maximum run time of all tests, reruns included; `0` = no limit. When the first run exceeds it, the run stops, the results so far are written and published, and the step fails. A rerun that reaches it stops with a warning, and its tests keep their earlier result. Recommended: 120.'
+    required: false
+    default: '0'
+  culture:
+    description: 'Culture of the test session.'
+    required: false
+    default: 'en-US'
+  timezone:
+    description: 'Time zone of the test session (a Windows time zone id). The default is the one ALOpsAppTest@1 used.'
+    required: false
+    default: 'Romance Standard Time'
+  # --- results ---
+  result_file:
+    description: 'Result file, relative to the workspace. Without an extension, `.xml` (JUnit, xUnit) or `.trx` is added. The JSON result model is written next to it.'
+    required: false
+    default: 'TestResults'
+  result_format:
+    description: 'Format of the result file. xunit has the shape ALOpsAppTest@1 wrote.'
+    required: false
+    default: 'junit'
+  publish_results:
+    description: 'Publish the result file to the pipeline''s test results (Azure DevOps). On GitHub, use the `test_results_path` output with a test reporter action.'
+    required: false
+    default: 'true'
+  run_title:
+    description: 'Title of the test run and of the summary section. Empty: `ALOps AppTest <build id>`.'
+    required: false
+    default: ''
+  # --- coverage ---
+  code_coverage:
+    description: 'Measure which code lines the tests run, through the Test Runner''s code coverage (page 130455). The tracking type decides how Business Central collects it: per_run, per_codeunit or per_test; the result is the same coverage. It counts the apps whose AL sources are in the workspace, without test codeunits; objects of other apps are left out. Output: Cobertura XML, the raw Business Central lines (.dat) and an HTML report.'
+    required: false
+    default: 'none'
+  code_coverage_file:
+    description: 'Base path of the coverage files, relative to the workspace: `<path>.cobertura.xml` (Cobertura), `<path>.dat` (raw lines) and the folder `<path>-report` (HTML). A path ending in `.xml` is the Cobertura file itself.'
+    required: false
+    default: 'CodeCoverage'
+  code_coverage_min_percent:
+    description: 'Fail the step when less than this percentage of the code lines ran, such as `80`. The error names the overall coverage and the 5 least covered objects. Empty: no minimum.'
+    required: false
+    default: ''
+  code_coverage_exclude:
+    description: 'Files not to measure, one wildcard pattern per line, matched against the path relative to the workspace with forward slashes, such as `Test/*` (a test app''s helper codeunits) or `*/Upgrade/*`. Test codeunits are never measured.'
+    required: false
+    default: ''
+  publish_code_coverage:
+    description: 'Publish the Cobertura file and the HTML report to the pipeline''s Code Coverage tab (Azure DevOps keeps one per run; a later publish replaces it). On GitHub, use the `code_coverage_path` output.'
+    required: false
+    default: 'true'
+  # --- altool ---
+  altool_package_version:
+    description: 'Version of the microsoft.dynamics.businesscentral.development.tools NuGet package whose CodeAnalysis library reads the .app files for the discovery. The default 18.0.33.65164-beta is the same for every ALOps task that installs altool.'
+    required: true
+    default: '18.0.33.65164-beta'
+
+outputs:
+  test_results_path:
+    description: 'The result file (also pipeline variable ALOPS_TESTRESULTS). The JSON result model is next to it.'
+    value: ${{ steps.run.outputs.test_results_path }}
+  tests_total:
+    description: 'Number of tests that ran (disabled tests not included).'
+    value: ${{ steps.run.outputs.tests_total }}
+  tests_passed:
+    description: 'Number of tests that passed.'
+    value: ${{ steps.run.outputs.tests_passed }}
+  tests_failed:
+    description: 'Number of tests that failed.'
+    value: ${{ steps.run.outputs.tests_failed }}
+  tests_skipped:
+    description: 'Number of tests that were skipped.'
+    value: ${{ steps.run.outputs.tests_skipped }}
+  tests_flaky:
+    description: 'Number of tests that failed and then passed on a rerun (rerun_failed_tests).'
+    value: ${{ steps.run.outputs.tests_flaky }}
+  code_coverage_path:
+    description: 'The Cobertura code coverage file (code_coverage set). The raw lines (.dat) and the HTML report folder are next to it.'
+    value: ${{ steps.run.outputs.code_coverage_path }}
+  code_coverage_percent:
+    description: 'Share of the code lines that ran, in percent with up to 2 decimals (code_coverage set).'
+    value: ${{ steps.run.outputs.code_coverage_percent }}
+  code_coverage_lines_covered:
+    description: 'Number of code lines that ran (code_coverage set).'
+    value: ${{ steps.run.outputs.code_coverage_lines_covered }}
+  code_coverage_lines_valid:
+    description: 'Number of code lines measured (code_coverage set).'
+    value: ${{ steps.run.outputs.code_coverage_lines_valid }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: ALOps App Test
+      id: run
+      shell: pwsh
+      run: ${{ github.action_path }}/entrypoint.ps1
+      env:
+          INPUT_USEDOCKER: ${{ inputs.usedocker }}
+          INPUT_FIXED_TAG: ${{ inputs.fixed_tag }}
+          INPUT_BC_WEBCLIENT_URL: ${{ inputs.bc_webclient_url }}
+          INPUT_TENANT: ${{ inputs.tenant }}
+          INPUT_COMPANYNAME: ${{ inputs.companyname }}
+          INPUT_PROFILE: ${{ inputs.profile }}
+          INPUT_BC_CLIENT_DLL_PATH: ${{ inputs.bc_client_dll_path }}
+          INPUT_BC_AUTHENTICATION: ${{ inputs.bc_authentication }}
+          INPUT_BC_USERNAME: ${{ inputs.bc_username }}
+          INPUT_BC_PASSWORD: ${{ inputs.bc_password }}
+          INPUT_ARTIFACT_PATH: ${{ inputs.artifact_path }}
+          INPUT_ARTIFACT_FILTER: ${{ inputs.artifact_filter }}
+          INPUT_EXTENSION_IDS: ${{ inputs.extension_ids }}
+          INPUT_TESTSUITE: ${{ inputs.testsuite }}
+          INPUT_CODEUNIT_FILTER: ${{ inputs.codeunit_filter }}
+          INPUT_METHOD_FILTER: ${{ inputs.method_filter }}
+          INPUT_DISABLED_TESTS: ${{ inputs.disabled_tests }}
+          INPUT_TEST_RUNNER_CODEUNIT_ID: ${{ inputs.test_runner_codeunit_id }}
+          INPUT_TEST_PAGE: ${{ inputs.test_page }}
+          INPUT_FAILED_TEST_ACTION: ${{ inputs.failed_test_action }}
+          INPUT_ALLOW_ZERO_TESTS: ${{ inputs.allow_zero_tests }}
+          INPUT_RERUN_FAILED_TESTS: ${{ inputs.rerun_failed_tests }}
+          INPUT_TEST_TIMEOUT_MINUTES: ${{ inputs.test_timeout_minutes }}
+          INPUT_TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
+          INPUT_CULTURE: ${{ inputs.culture }}
+          INPUT_TIMEZONE: ${{ inputs.timezone }}
+          INPUT_RESULT_FILE: ${{ inputs.result_file }}
+          INPUT_RESULT_FORMAT: ${{ inputs.result_format }}
+          INPUT_PUBLISH_RESULTS: ${{ inputs.publish_results }}
+          INPUT_RUN_TITLE: ${{ inputs.run_title }}
+          INPUT_CODE_COVERAGE: ${{ inputs.code_coverage }}
+          INPUT_CODE_COVERAGE_FILE: ${{ inputs.code_coverage_file }}
+          INPUT_CODE_COVERAGE_MIN_PERCENT: ${{ inputs.code_coverage_min_percent }}
+          INPUT_CODE_COVERAGE_EXCLUDE: ${{ inputs.code_coverage_exclude }}
+          INPUT_PUBLISH_CODE_COVERAGE: ${{ inputs.publish_code_coverage }}
+          INPUT_ALTOOL_PACKAGE_VERSION: ${{ inputs.altool_package_version }}

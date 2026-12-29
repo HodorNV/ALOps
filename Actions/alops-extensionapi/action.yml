@@ -40,6 +40,14 @@ inputs:
     description: 'Password for the Business Central user account. Store this in a pipeline secret variable.'
     required: false
     default: ''
+  auth_method:
+    description: 'How the task gets its Microsoft Entra token (OAuth only). auto: the client certificate when one is set, else the client secret; with neither, the Azure service connection. workload_identity: no stored secret. On Azure DevOps, select an Azure Resource Manager service connection that uses workload identity federation; on GitHub, give the job ''permissions: id-token: write'' and add a federated credential for the repository to the app registration. managed_identity: the user-assigned managed identity of a self-hosted agent on an Azure VM, added as a federated credential to the app registration.'
+    required: false
+    default: 'auto'
+  managed_identity_client_id:
+    description: 'auth_method managed_identity: client ID of the user-assigned managed identity of the agent VM. Required when the VM has more than one managed identity.'
+    required: false
+    default: ''
   # --- api ---
   interaction:
     description: 'API operation to perform. get lists extensions currently installed on the environment. publish deploys a single .app file. batch deploys multiple .app files in dependency order.'
@@ -106,6 +114,10 @@ inputs:
     description: 'Let Business Central install or update the dependencies that the extension needs, to the latest version that is compatible with the environment. When disabled, a missing dependency fails the deployment. Only used with `publish_api` admincenter.'
     required: false
     default: 'false'
+  what_if:
+    description: '`publish` and `batch`: plan the deployment without changing anything. The task reads the installed extensions and reports per app whether it would be installed, upgraded, skipped (the same or a higher version is installed) or blocked (for example a dependency that neither the environment nor the deployment provides). Nothing is uploaded, installed or scheduled. The plan is in the log, the run summary, the deployment report and the `ALOPS_EXTENSIONAPI_PLAN` output. A blocked app is a warning; it does not fail the step. With `dev_endpoint` nothing is skipped, because the dev endpoint publishes every app; the plan still checks the dependencies.'
+    required: false
+    default: 'false'
   # --- polling ---
   showdeploymentstatus:
     description: 'When enabled, the task polls and displays the extension deployment status after publishing until the operation completes or times out.'
@@ -136,6 +148,10 @@ inputs:
     description: 'Fail the step when no .app file matches `artifact_filter` under `artifact_path`, in `publish` and `batch` mode. When disabled, `publish` mode logs the folder and the filter and succeeds, and `batch` mode logs them as a warning. The default becomes `true` in the next major version.'
     required: false
     default: 'false'
+  publish_report:
+    description: '`publish` and `batch`: publish the deployment report as the ALOpsDeploymentReport pipeline artifact, for audit. The report (JSON and Markdown) records the environment, the run and who started it, the identity that deployed, each app''s version before and after, the plan, the outcome and the timings. It is always written to the agent''s temp folder (outputs `ALOPS_EXTENSIONAPI_REPORT_JSON` and `ALOPS_EXTENSIONAPI_REPORT_MD`) and added to the run summary; this switch only adds the artifact. On GitHub, upload the folder of output `artifact_ALOpsDeploymentReport_path` with actions/upload-artifact.'
+    required: false
+    default: 'false'
   # --- altool ---
   altool_package_version:
     description: 'Version of the ALTool NuGet package to install for app metadata extraction. Required for publish and batch interactions. Leave empty to skip installation (get interaction only). Packages that only contain a net10.0 build (30.0.47 and later) need the ASP.NET Core 10 runtime on the agent.'
@@ -152,6 +168,21 @@ outputs:
   ALOPS_EXTENSIONAPI_SUMMARY:
     description: 'JSON array with one row per processed app: Name, Publisher, Version, Action, Status, Installed, Message.'
     value: ${{ steps.run.outputs.ALOPS_EXTENSIONAPI_SUMMARY }}
+  ALOPS_EXTENSIONAPI_PLAN:
+    description: 'publish and batch: JSON array with the deployment plan, one row per app: AppId, Name, Publisher, Version, VersionBefore, Action (Install, Upgrade, Skip, Blocked, Unknown), Message, MissingDependencies. With what_if this is the result of the step; otherwise it is the prediction made before deploying.'
+    value: ${{ steps.run.outputs.ALOPS_EXTENSIONAPI_PLAN }}
+  ALOPS_EXTENSIONAPI_BLOCKED:
+    description: 'publish and batch: number of apps the deployment plan reports as Blocked, for example by a missing dependency.'
+    value: ${{ steps.run.outputs.ALOPS_EXTENSIONAPI_BLOCKED }}
+  ALOPS_EXTENSIONAPI_REPORT_JSON:
+    description: 'publish and batch: path of the deployment report (JSON).'
+    value: ${{ steps.run.outputs.ALOPS_EXTENSIONAPI_REPORT_JSON }}
+  ALOPS_EXTENSIONAPI_REPORT_MD:
+    description: 'publish and batch: path of the deployment report (Markdown).'
+    value: ${{ steps.run.outputs.ALOPS_EXTENSIONAPI_REPORT_MD }}
+  artifact_ALOpsDeploymentReport_path:
+    description: 'Artifact ''ALOpsDeploymentReport'': The deployment report, JSON and Markdown (publish_report). Path of the last file published under this name; upload it with actions/upload-artifact.'
+    value: ${{ steps.run.outputs.artifact_ALOpsDeploymentReport_path }}
 
 runs:
   using: 'composite'
@@ -169,6 +200,8 @@ runs:
           INPUT_AZURE_APP_CLIENT_CERTIFICATE_PASSWORD: ${{ inputs.azure_app_client_certificate_password }}
           INPUT_USERNAME: ${{ inputs.username }}
           INPUT_PASSWORD: ${{ inputs.password }}
+          INPUT_AUTH_METHOD: ${{ inputs.auth_method }}
+          INPUT_MANAGED_IDENTITY_CLIENT_ID: ${{ inputs.managed_identity_client_id }}
           INPUT_INTERACTION: ${{ inputs.interaction }}
           INPUT_API_ENDPOINT: ${{ inputs.api_endpoint }}
           INPUT_DEV_ENDPOINT: ${{ inputs.dev_endpoint }}
@@ -185,6 +218,7 @@ runs:
           INPUT_INSTALL_PUBLISHED_APPS: ${{ inputs.install_published_apps }}
           INPUT_ACCEPT_ISV_EULA: ${{ inputs.accept_isv_eula }}
           INPUT_FORCE_DEPENDENCIES: ${{ inputs.force_dependencies }}
+          INPUT_WHAT_IF: ${{ inputs.what_if }}
           INPUT_SHOWDEPLOYMENTSTATUS: ${{ inputs.showdeploymentstatus }}
           INPUT_CHECKSECONDSDELAY: ${{ inputs.checksecondsdelay }}
           INPUT_MAXTRIES: ${{ inputs.maxtries }}
@@ -192,4 +226,5 @@ runs:
           INPUT_ARTIFACT_PATH: ${{ inputs.artifact_path }}
           INPUT_ARTIFACT_FILTER: ${{ inputs.artifact_filter }}
           INPUT_FAIL_ON_NO_APPS: ${{ inputs.fail_on_no_apps }}
+          INPUT_PUBLISH_REPORT: ${{ inputs.publish_report }}
           INPUT_ALTOOL_PACKAGE_VERSION: ${{ inputs.altool_package_version }}

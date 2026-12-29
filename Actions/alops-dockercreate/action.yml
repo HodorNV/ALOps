@@ -33,7 +33,7 @@ inputs:
     required: false
     default: ''
   alternative_artifact_url:
-    description: 'Direct URL to BC artifacts. Overrides all other artifact resolution fields.'
+    description: 'Direct URL to BC artifacts. Overrides all other artifact resolution fields. A query string (SAS token) in the URL is masked in the log; or put the SAS token in sas_token.'
     required: false
     default: ''
   storage_account:
@@ -41,7 +41,7 @@ inputs:
     required: false
     default: ''
   sas_token:
-    description: 'SAS token for private artifact storage. Store this in a pipeline secret variable.'
+    description: 'SAS token for a private artifact storage (your own copy of the BC artifacts in storage_account or alternative_artifact_url): added to its index and artifact URLs, never logged, not stored in the image. Store it in a pipeline secret variable. Microsoft''s public storage (bcartifacts, bcinsider) takes no SAS token since October 2023: for insider builds set accept_insider_eula; a token given for it is ignored with a warning.'
     required: false
     default: ''
   # --- image ---

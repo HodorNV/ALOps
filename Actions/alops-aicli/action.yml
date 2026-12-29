@@ -38,6 +38,19 @@ inputs:
     description: 'Azure AI Foundry resource name (plain name only, e.g. ''ALOpsAI'' — no URL, no slashes). When non-empty, switches the step into ''foundry'' auth mode. Not supported for Copilot in MVP.'
     required: false
     default: ''
+  # --- safety ---
+  ai_permission_mode:
+    description: 'What the AI agent may do on the agent machine. The prompt often contains text you do not control (a pull-request diff or comment), and that text can steer the agent. `read-only`: read and search files only - Claude `--permission-mode dontAsk --tools Read,Grep,Glob`, Codex `--sandbox read-only`, Copilot `--deny-tool shell --deny-tool write`. `workspace-write`: also edit files in the working directory, still no shell or web tools - Claude `--permission-mode acceptEdits --tools Read,Grep,Glob,Edit,Write`, Codex `--sandbox workspace-write` (commands run sandboxed, no network), Copilot `--allow-tool write --deny-tool shell`. `unrestricted` (default): every permission check off (`--dangerously-skip-permissions`, `--dangerously-bypass-approvals-and-sandbox`, `--allow-all-tools`); the agent can run any command with this pipeline''s identity, files and network, so prefer `read-only` when the prompt contains a PR diff. This is the behaviour before this input existed; the step logs a warning when it is selected.'
+    required: false
+    default: 'unrestricted'
+  timeout_minutes:
+    description: 'Maximum run time of the AI CLI, in whole minutes; `0` = no limit. When it runs longer, the CLI and every process it started are stopped, the outputs are still set, and the step fails.'
+    required: false
+    default: '20'
+  env_passthrough:
+    description: 'The AI CLI does not inherit the pipeline environment. It gets the operating-system basics (PATH, HOME/USERPROFILE, TEMP, proxy and certificate settings), its own variables (`ANTHROPIC_*`/`CLAUDE_*` for Claude, `OPENAI_*`/`CODEX_*` for Codex, `COPILOT_*`, `GH_TOKEN`, `GITHUB_TOKEN` for Copilot) and the credentials from the inputs above - so `SYSTEM_ACCESSTOKEN` and mapped secrets stay out of the agent''s reach. List extra variable names here, separated by commas. `*` passes the whole environment (the behaviour before this input existed; logs a warning).'
+    required: false
+    default: ''
   # --- runtime ---
   working_directory:
     description: 'Directory to run the CLI in. Leave empty to use the platform''s workspace directory. The step restores the previous location on exit (try/finally).'
@@ -93,6 +106,9 @@ runs:
           INPUT_API_KEY: ${{ inputs.api_key }}
           INPUT_BASE_URL: ${{ inputs.base_url }}
           INPUT_FOUNDRY_RESOURCE: ${{ inputs.foundry_resource }}
+          INPUT_AI_PERMISSION_MODE: ${{ inputs.ai_permission_mode }}
+          INPUT_TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
+          INPUT_ENV_PASSTHROUGH: ${{ inputs.env_passthrough }}
           INPUT_WORKING_DIRECTORY: ${{ inputs.working_directory }}
           INPUT_SHOW_RAW_OUTPUT: ${{ inputs.show_raw_output }}
           INPUT_ENABLE_AI_CLI_STREAM: ${{ inputs.enable_ai_cli_stream }}

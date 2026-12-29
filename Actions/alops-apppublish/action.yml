@@ -76,7 +76,7 @@ inputs:
     required: false
     default: 'false'
   install_al_app_names:
-    description: 'Names of test library apps to install (one per line). These are matched against the built-in apps on the BC server.'
+    description: 'Names of test library apps to install (one per line). Each name must equal the app name exactly (case-insensitive) of a built-in app in `C:\Applications` or `C:\Extension` on the BC server; `Any` installs only the app named Any. A name that matches no app is a warning. The selected apps and why each was selected are logged.'
     required: false
     default: |-
       Tests-TestLibraries
@@ -87,7 +87,7 @@ inputs:
       Library Variable Storage
       Test Runner
   strict_app_names:
-    description: 'Only install the exact apps listed in Test App Names. When disabled, version-specific test apps may be added automatically.'
+    description: 'Enabled: install only the apps listed in Test App Names; a listed app that needs another built-in app that is not installed gets a warning. Disabled: also install the built-in apps the listed apps depend on (directly or indirectly) that are not installed yet. Which apps that adds differs per BC version.'
     required: false
     default: 'false'
   # --- advanced ---

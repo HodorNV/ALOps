@@ -6,8 +6,9 @@
 # Task: ALOps Docker Remove
 #
 # This wrapper does exactly three things:
-#   1. Import the module (installing the pinned or newest PSGallery version
-#      only when it is not present yet) and call Initialize-ALOpsTask
+#   1. Import the module (installing the pinned or newest version into the
+#      runner's module root only when it is not present yet) and call
+#      Initialize-ALOpsTask
 #   2. Read inputs from INPUT_* environment variables
 #   3. Call the step function with those inputs
 #
@@ -31,27 +32,133 @@ $ErrorActionPreference = 'Stop'
 # Empty = resolve the newest prerelease on PSGallery every run (GitHub Actions,
 # local builds). Setting the alops_module_latest environment variable to any
 # non-empty value (name matched case-insensitively) forces that even when pinned.
-$ALOpsModuleVersion = ''
+#
+# Where a missing version is installed, and from where (environment variables):
+#   ALOPS_MODULE_ROOT        folder for ALOpsV3.Module (default:
+#                            <AGENT_TOOLSDIRECTORY or RUNNER_TOOL_CACHE>/ALOpsModules,
+#                            else the CurrentUser scope as in earlier releases)
+#   ALOPS_MODULE_REPOSITORY  registered PowerShell repository (default PSGallery)
+#   ALOPS_MODULE_SOURCE      folder with ALOpsV3.Module.<version>.nupkg files
+#                            (offline agents; needs a module root)
+$ALOpsModuleVersion = '0.1.11971-alpha'
 
 function Import-ALOpsWrapperModule {
     param([string] $RequiredVersion, [int] $RetryCount = 3, [int] $RetryDelaySeconds = 15)
 
     $moduleName = 'ALOpsV3.Module'
-    $latestFlag = [bool](Get-ChildItem -Path Env: | Where-Object {
-        $_.Name -ieq 'alops_module_latest' -and -not [string]::IsNullOrWhiteSpace($_.Value)
-    })
+
+    # Settings are environment variables (agent environment or pipeline
+    # variables). Names match case-insensitively; an empty value is unset.
+    $readSetting = {
+        param([string] $Name)
+        $hit = Get-ChildItem -Path Env: | Where-Object {
+            $_.Name -ieq $Name -and -not [string]::IsNullOrWhiteSpace($_.Value)
+        } | Select-Object -First 1
+        if ($hit) { return $hit.Value.Trim() }
+        return ''
+    }
+    $latestFlag  = [bool](& $readSetting 'alops_module_latest')
+    $repository  = & $readSetting 'ALOPS_MODULE_REPOSITORY'
+    $source      = & $readSetting 'ALOPS_MODULE_SOURCE'
+    $sourceLabel = if ($source) { $source } elseif ($repository) { $repository } else { 'PSGallery' }
+    $account     = [Environment]::UserDomainName + '\' + [Environment]::UserName
+    $repositoryArgs = @{}
+    if ($repository) { $repositoryArgs['Repository'] = $repository }
+    # Where Install-Module -Scope CurrentUser writes (PowerShell 7 layout).
+    $userModules = ''
+    $profileFolder = if ([System.IO.Path]::DirectorySeparatorChar -eq '\') { [Environment]::GetFolderPath('MyDocuments') } else { [Environment]::GetFolderPath('LocalApplicationData') }
+    if ($profileFolder) { $userModules = Join-Path (Join-Path $profileFolder 'PowerShell') 'Modules' }
+
+    # True when this account can create files in $Path (or, while $Path does
+    # not exist yet, in its nearest existing parent).
+    $testWritable = {
+        param([string] $Path)
+        $directory = $Path
+        while ($directory -and -not (Test-Path -LiteralPath $directory -PathType Container)) {
+            if (Test-Path -LiteralPath $directory -PathType Leaf) { return $false }
+            $directory = Split-Path -Path $directory -Parent
+        }
+        if (-not $directory) { return $false }
+        $probe = Join-Path $directory ('.alops-write-test-' + [guid]::NewGuid().ToString('N'))
+        try { [System.IO.File]::WriteAllText($probe, ''); [System.IO.File]::Delete($probe); return $true }
+        catch { return $false }
+    }
+
+    # One error that says what was wanted, from where, into which folder and as
+    # whom: the raw PowerShellGet message alone names none of these (#997).
+    $fail = {
+        param([string] $Version, [string] $Target, [string] $Cause)
+        $writable = if ($Target -and (& $testWritable $Target)) { 'yes' } else { 'no' }
+        $targetLabel = if (-not $Target) { 'the CurrentUser scope (no user profile folder)' } elseif ($Target -eq $userModules) { $Target + ' (CurrentUser scope)' } else { $Target }
+        # [ALOPS-BOOT-001]: the module (and its error catalogue) is not loaded
+        # yet, so the code and its docs link are written out here.
+        throw ('[ALOPS-BOOT-001] ALOpsV3.Module {0} is not available and could not be installed. Source: {1}. Target: {2}. Account: {3} (target writable: {4}). Cause: {5} To fix: give this account write access to the target, set ALOPS_MODULE_ROOT to a writable folder, or set ALOPS_MODULE_REPOSITORY / ALOPS_MODULE_SOURCE to a source this agent can reach. (https://docs.alops.be/Help/errors/#alops-boot-001)' -f $Version, $sourceLabel, $targetLabel, $account, $writable, ($Cause.Trim() -replace '\s*\r?\n\s*', ' '))
+    }
+
+    # Module root: ALOPS_MODULE_ROOT, else this agent's own tool folder, so
+    # agents that share one Windows account never share a module folder (#997).
+    # Without either, a missing version goes to the CurrentUser scope as before.
+    $root = & $readSetting 'ALOPS_MODULE_ROOT'
+    $rootFrom = 'ALOPS_MODULE_ROOT'
+    if (-not $root) {
+        foreach ($toolVariable in 'AGENT_TOOLSDIRECTORY', 'RUNNER_TOOL_CACHE') {
+            $toolDirectory = & $readSetting $toolVariable
+            if ($toolDirectory) {
+                $root = Join-Path $toolDirectory 'ALOpsModules'
+                $rootFrom = $toolVariable
+                break
+            }
+        }
+    }
+    if ($root) {
+        $root = [System.IO.Path]::GetFullPath($root)
+        $pathSeparator = [System.IO.Path]::PathSeparator
+        if (@($env:PSModulePath -split $pathSeparator) -notcontains $root) {
+            $env:PSModulePath = $root + $pathSeparator + $env:PSModulePath
+        }
+        Write-Host "ALOpsV3.Module root: $($root) (from $($rootFrom))"
+    }
+
+    # ALOPS_MODULE_SOURCE: a folder of ALOpsV3.Module.<version>.nupkg files.
+    # Returns the package for $Version, or the highest version when empty.
+    $findPackage = {
+        param([string] $Version)
+        $pattern = '^' + [regex]::Escape($moduleName) + '\.(\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z.-]+)?)\.nupkg$'
+        $packages = @(Get-ChildItem -LiteralPath $source -Filter '*.nupkg' -File -ErrorAction Stop | ForEach-Object {
+            $match = [regex]::Match($_.Name, $pattern, 'IgnoreCase')
+            if ($match.Success) { [pscustomobject]@{ Path = $_.FullName; Version = $match.Groups[1].Value } }
+        })
+        if ($Version) { $packages = @($packages | Where-Object { $_.Version -ieq $Version }) }
+        $package = $packages | Sort-Object -Property @(
+            @{ Expression = { [version](($_.Version -split '-', 2)[0]) } }
+            @{ Expression = { $_.Version -notlike '*-*' } }
+            @{ Expression = { $_.Version } }
+        ) | Select-Object -Last 1
+        if (-not $package) {
+            $wanted = if ($Version) { $moduleName + '.' + $Version + '.nupkg' } else { $moduleName + '.<version>.nupkg' }
+            throw ('No ' + $wanted + ' in ' + $source + '.')
+        }
+        return $package
+    }
 
     if ([string]::IsNullOrWhiteSpace($RequiredVersion) -or $latestFlag) {
         try {
-            $RequiredVersion = [string](Find-Module -Name $moduleName -Repository PSGallery -AllowPrerelease -ErrorAction Stop).Version
-            Write-Host "ALOpsV3.Module mode: latest (PSGallery -> $RequiredVersion)"
+            if ($source) {
+                $RequiredVersion = (& $findPackage '').Version
+            } else {
+                $findRepository = if ($repository) { $repository } else { 'PSGallery' }
+                $RequiredVersion = [string](Find-Module -Name $moduleName -Repository $findRepository -AllowPrerelease -ErrorAction Stop).Version
+            }
+            Write-Host "ALOpsV3.Module mode: latest ($($sourceLabel) -> $($RequiredVersion))"
         } catch {
-            Write-Host "PSGallery lookup failed ($($_.Exception.Message)); importing the newest installed $moduleName."
-            Import-Module -Name $moduleName -Force -DisableNameChecking -ErrorAction Stop
+            $lookupError = $_.Exception.Message
+            Write-Host "$($sourceLabel) lookup failed ($($lookupError)); importing the newest installed $($moduleName)."
+            try { Import-Module -Name $moduleName -Force -DisableNameChecking -ErrorAction Stop }
+            catch { & $fail 'latest' $(if ($root) { $root } else { $userModules }) ($lookupError + ' No installed version to fall back to: ' + $_.Exception.Message) }
             return
         }
     } else {
-        Write-Host "ALOpsV3.Module mode: pinned ($RequiredVersion)"
+        Write-Host "ALOpsV3.Module mode: pinned ($($RequiredVersion))"
     }
 
     # PSGallery needs the full '1.2.3-tag' string; the on-disk folder and
@@ -59,26 +166,109 @@ function Import-ALOpsWrapperModule {
     $baseVersion = ($RequiredVersion -split '-', 2)[0]
     $spec = @{ ModuleName = $moduleName; RequiredVersion = $baseVersion }
 
-    if (-not (Get-Module -ListAvailable -FullyQualifiedName $spec)) {
-        # Serialize installs per machine/account: parallel agents under one
-        # profile raced on the same module folder (issue #997).
+    $present = Get-Module -ListAvailable -FullyQualifiedName $spec | Select-Object -First 1
+    if ($present) {
+        Write-Host "ALOpsV3.Module $($baseVersion) is already present in $($present.ModuleBase); nothing to install."
+    } else {
+        # Target: the module root when this account can write it, else the
+        # CurrentUser scope (an explicit ALOPS_MODULE_ROOT never falls back).
+        if ($root) {
+            $rootUsable = $false
+            try {
+                New-Item -ItemType Directory -Force -Path $root -ErrorAction Stop | Out-Null
+                # New-Item -Force can report success without creating the folder.
+                $rootUsable = (Test-Path -LiteralPath $root -PathType Container) -and (& $testWritable $root)
+            } catch { }
+            if (-not $rootUsable) {
+                if ($rootFrom -eq 'ALOPS_MODULE_ROOT') { & $fail $RequiredVersion $root 'ALOPS_MODULE_ROOT cannot be created or written.' }
+                Write-Host "ALOpsV3.Module root $($root) is not writable for $($account); installing into the CurrentUser scope instead."
+                $root = ''
+            }
+        }
+        $target = if ($root) { $root } else { $userModules }
+        if ($source -and -not $root) {
+            & $fail $RequiredVersion $target 'ALOPS_MODULE_SOURCE needs a writable module root: set ALOPS_MODULE_ROOT, or run on an agent that sets AGENT_TOOLSDIRECTORY or RUNNER_TOOL_CACHE.'
+        }
+        $package = $null
+        if ($source) {
+            try { $package = & $findPackage $RequiredVersion }
+            catch { & $fail $RequiredVersion $target $_.Exception.Message }
+        }
+
+        # Serialize installs machine-wide, per target folder. The CurrentUser
+        # scope keeps the original lock name so wrappers of older releases on
+        # the same machine still wait for this one (#997).
+        $lockName = 'Global\ALOpsV3.Module.Install'
+        if ($root) {
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            try { $rootHash = [System.BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($root.ToLowerInvariant()))) }
+            finally { $sha.Dispose() }
+            $lockName = $lockName + '.' + $rootHash.Replace('-', '').Substring(0, 16)
+        }
         $mutex = $null; $acquired = $false
         try {
-            $mutex = [System.Threading.Mutex]::new($false, 'Global\ALOpsV3.Module.Install')
+            $mutex = [System.Threading.Mutex]::new($false, $lockName)
             try { $acquired = $mutex.WaitOne([TimeSpan]::FromMinutes(10)) }
             catch [System.Threading.AbandonedMutexException] { $acquired = $true }
             if (-not $acquired) { Write-Host 'Install lock wait timed out; continuing without lock.' }
         } catch { Write-Host "Install lock unavailable: $($_.Exception.Message)" }
         try {
             if (-not (Get-Module -ListAvailable -FullyQualifiedName $spec)) {
+                if ($root) {
+                    # Leftovers of jobs that died mid-download.
+                    Get-ChildItem -LiteralPath $root -Directory -Force -Filter '.staging-*' -ErrorAction SilentlyContinue |
+                        Where-Object { $_.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddHours(-1) } |
+                        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+                }
                 for ($attempt = 1; $attempt -le $RetryCount; $attempt++) {
                     try {
-                        Write-Host "Installing $moduleName $RequiredVersion (attempt $attempt of $RetryCount)..."
-                        Install-Module -Name $moduleName -RequiredVersion $RequiredVersion -AllowPrerelease -Scope CurrentUser -AllowClobber -Force -ErrorAction Stop
+                        Write-Host "Installing $($moduleName) $($RequiredVersion) from $($sourceLabel) into $(if ($root) { $root } else { 'the CurrentUser scope' }) (attempt $($attempt) of $($RetryCount))..."
+                        if (-not $root) {
+                            Install-Module -Name $moduleName -RequiredVersion $RequiredVersion -AllowPrerelease -Scope CurrentUser -AllowClobber -Force -ErrorAction Stop @repositoryArgs
+                            break
+                        }
+                        # Stage, then rename into place: a version folder is
+                        # either complete or absent, never half-written.
+                        $staging = Join-Path $root ('.staging-' + [guid]::NewGuid().ToString('N'))
+                        $staged = Join-Path (Join-Path $staging $moduleName) $baseVersion
+                        try {
+                            if ($package) {
+                                New-Item -ItemType Directory -Force -Path $staged | Out-Null
+                                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                                [System.IO.Compression.ZipFile]::ExtractToDirectory($package.Path, $staged)
+                                # NuGet packaging metadata is not part of the module.
+                                foreach ($meta in '_rels', 'package', '[Content_Types].xml') {
+                                    Remove-Item -LiteralPath (Join-Path $staged $meta) -Recurse -Force -ErrorAction SilentlyContinue
+                                }
+                                Get-ChildItem -LiteralPath $staged -Filter '*.nuspec' -File | Remove-Item -Force
+                            } else {
+                                New-Item -ItemType Directory -Force -Path $staging | Out-Null
+                                Save-Module -Name $moduleName -RequiredVersion $RequiredVersion -AllowPrerelease -Path $staging -Force -ErrorAction Stop @repositoryArgs
+                            }
+                            if (-not (Test-Path -LiteralPath (Join-Path $staged ($moduleName + '.psd1')))) {
+                                throw ('The download left no ' + $moduleName + '.psd1 in ' + $staged + '.')
+                            }
+                            $final = Join-Path (Join-Path $root $moduleName) $baseVersion
+                            New-Item -ItemType Directory -Force -Path (Split-Path -Path $final -Parent) | Out-Null
+                            if (Test-Path -LiteralPath (Join-Path $final ($moduleName + '.psd1'))) {
+                                Write-Host "ALOpsV3.Module $($baseVersion) was completed in $($final) by another job; keeping it."
+                            } else {
+                                if (Test-Path -LiteralPath $final) { Remove-Item -LiteralPath $final -Recurse -Force }
+                                [System.IO.Directory]::Move($staged, $final)
+                                Write-Host "Installed ALOpsV3.Module $($RequiredVersion) into $($final)."
+                            }
+                        } finally {
+                            # A virus scanner or indexer can hold a fresh file for a moment.
+                            # Best effort: a leftover is removed by a later install.
+                            for ($cleanup = 1; $cleanup -le 10 -and (Test-Path -LiteralPath $staging); $cleanup++) {
+                                if ($cleanup -gt 1) { [System.Threading.Thread]::Sleep(200) }
+                                Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+                            }
+                        }
                         break
                     } catch {
-                        if ($attempt -ge $RetryCount) { throw }
-                        Write-Host "Install failed: $($_.Exception.Message). Retrying in $RetryDelaySeconds s..."
+                        if ($attempt -ge $RetryCount -or $package) { & $fail $RequiredVersion $target $_.Exception.Message }
+                        Write-Host "Install failed: $($_.Exception.Message). Retrying in $($RetryDelaySeconds) s..."
                         Start-Sleep -Seconds $RetryDelaySeconds
                     }
                 }
@@ -94,7 +284,17 @@ function Import-ALOpsWrapperModule {
 
 Import-ALOpsWrapperModule -RequiredVersion $ALOpsModuleVersion
 
-Initialize-ALOpsTask -TaskId 'f0626509-7ca8-46db-95bf-853512c1e752'
+# A licence, task-id or OS failure is reported once, with its ALOps error code
+# (I05), and ends the run like any other failure: summary and telemetry.
+try {
+    Initialize-ALOpsTask -TaskId 'f0626509-7ca8-46db-95bf-853512c1e752'
+}
+catch {
+    Write-ALOpsError -Message $_.Exception.Message
+    Set-ALOpsResult -Result "Failed" -Message $_.Exception.Message
+    try { Exit-ALOpsTask } catch { }
+    exit 1
+}
 
 $ALOpsLoadedModule = Get-Module -Name ALOpsV3.Module
 Write-ALOpsInfo "ALOpsV3.Module version: $($ALOpsLoadedModule.Version)-$($ALOpsLoadedModule.PrivateData.PSData.Prerelease) (pin: '$ALOpsModuleVersion')"
@@ -177,4 +377,9 @@ catch {
     Write-Host $_.ScriptStackTrace
     Set-ALOpsResult -Result "Failed" -Message $_.Exception.Message
     exit 1
+}
+finally {
+    # Job summary section and ExecutionEnd telemetry (I05). Runs after the
+    # result is set, also on exit; it never changes the result.
+    try { Exit-ALOpsTask } catch { }
 }

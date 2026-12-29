@@ -21,9 +21,17 @@ inputs:
     required: false
     default: ''
   timestamp_uri:
-    description: 'Time-stamping authority URL. Defaults to http://timestamp.digicert.com if empty.'
+    description: 'Time-stamping authority URL, or a comma or newline separated list tried in order. Empty: http://timestamp.digicert.com, then http://timestamp.sectigo.com. Each server gets 3 attempts (2 retries with a growing pause) before the next one is tried; the log names the server that worked.'
     required: false
     default: ''
+  timestamp_fallback_uris:
+    description: 'Timestamp servers tried after timestamp_uri fails, comma or newline separated. Empty: http://timestamp.digicert.com and http://timestamp.sectigo.com (servers already listed are skipped). Set to `none` to use only timestamp_uri.'
+    required: false
+    default: ''
+  sign_tool_version:
+    description: 'Version of the `sign` dotnet tool used for HSM signing (Key Vault, Trusted Signing). It is installed once per version into the agent tool cache (ALOps.SignTool/<version>), without changing global tools or NuGet sources. Needs the .NET SDK on the agent.'
+    required: false
+    default: '0.9.1-beta.25379.1'
   hsmmethod:
     description: 'HSM signing method: KEYVAULT for Azure Key Vault, TRUSTED for Azure Trusted Signing.'
     required: false
@@ -121,6 +129,8 @@ runs:
           INPUT_USEDOCKER: ${{ inputs.usedocker }}
           INPUT_FIXED_TAG: ${{ inputs.fixed_tag }}
           INPUT_TIMESTAMP_URI: ${{ inputs.timestamp_uri }}
+          INPUT_TIMESTAMP_FALLBACK_URIS: ${{ inputs.timestamp_fallback_uris }}
+          INPUT_SIGN_TOOL_VERSION: ${{ inputs.sign_tool_version }}
           INPUT_HSMMETHOD: ${{ inputs.hsmmethod }}
           INPUT_HSM_DESCRIPTION: ${{ inputs.hsm_description }}
           INPUT_HSM_DESCRIPTION_URL: ${{ inputs.hsm_description_url }}

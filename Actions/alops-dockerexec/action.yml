@@ -18,13 +18,17 @@ inputs:
     required: false
     default: 'InLine'
   script_location:
-    description: 'File path (for Path/Workfolder) or URL (for Download) of the script to execute.'
+    description: 'File path (for Path/Workfolder) or URL (for Download) of the script to execute. A URL with a query string (SAS token) is masked in the log.'
     required: false
     default: ''
   inline_script:
     description: 'PowerShell script to execute inside the container.'
     required: false
     default: 'Write-Host ''Hello World'''
+  script_sha256:
+    description: 'Download only: the SHA-256 (hex) of the script at the URL. When set, the downloaded script must match it, otherwise the step fails before anything runs. Empty: the downloaded script runs unverified.'
+    required: false
+    default: ''
 
 runs:
   using: 'composite'
@@ -38,3 +42,4 @@ runs:
           INPUT_SCRIPTSOURCE: ${{ inputs.scriptsource }}
           INPUT_SCRIPT_LOCATION: ${{ inputs.script_location }}
           INPUT_INLINE_SCRIPT: ${{ inputs.inline_script }}
+          INPUT_SCRIPT_SHA256: ${{ inputs.script_sha256 }}

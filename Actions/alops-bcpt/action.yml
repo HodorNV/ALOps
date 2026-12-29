@@ -1,0 +1,168 @@
+name: 'ALOpsBCPT'
+description: 'Run a Business Central Performance Toolkit (BCPT) suite in a container or on a server, compare it with a baseline and fail or warn on performance regressions.'
+author: 'Hodor'
+
+branding:
+  icon: 'package'
+  color: 'blue'
+
+inputs:
+  # --- target ---
+  usedocker:
+    description: 'Run the suite inside the build''s Business Central container (ALOps Docker Start). Off: run it against the server in `bc_webclient_url`.'
+    required: false
+    default: 'false'
+  fixed_tag:
+    description: 'Docker: the fixed container label, when the container was started with one. Empty: the container of this build.'
+    required: false
+    default: ''
+  bc_webclient_url:
+    description: 'The Business Central web client URL, such as `https://bcserver/BC/`. Required without Docker. Docker: empty = the URL from the container log.'
+    required: false
+    default: ''
+  bc_api_url:
+    description: 'Base URL of the server''s API endpoint, such as `https://bcserver:7048/BC/api`. The suite import and the results use the Performance Toolkit APIs (API services must be enabled). Required without Docker. Docker: empty = read from the container''s server configuration.'
+    required: false
+    default: ''
+  tenant:
+    description: 'Tenant to run the suite in.'
+    required: false
+    default: 'default'
+  companyname:
+    description: 'Exact company name. Empty: the only company, else the first one the API lists (named in the log).'
+    required: false
+    default: ''
+  bc_client_dll_path:
+    description: 'Without Docker: `Microsoft.Dynamics.Framework.UI.Client.dll` of the server''s Business Central version (its `Test Assemblies` folder), or the folder that holds it. Empty: `C:\Test Assemblies` on the agent. Docker: not used, the container''s own copy is used.'
+    required: false
+    default: ''
+  # --- auth ---
+  bc_authentication:
+    description: 'How the BCPT sessions sign in. Docker with an empty user name: the container decides (Windows authentication, or its admin user from the container log).'
+    required: false
+    default: 'NavUserPassword'
+  bc_username:
+    description: 'Business Central user (NavUserPassword). The user needs the SUPER permission set. Docker: empty = the container admin.'
+    required: false
+    default: ''
+  bc_password:
+    description: 'Password of the user, or the access token for AAD. Use a secret variable. It reaches the runner through its environment, never on a command line.'
+    required: false
+    default: ''
+  # --- suite ---
+  suite_code:
+    description: 'Code of the BCPT suite to run. Without `suite_file` the suite must exist in Business Central (for example created by an install codeunit). With `suite_file`: picks the suite when the file holds several.'
+    required: false
+    default: ''
+  suite_file:
+    description: 'A suite definition in the repo, relative to the workspace: AL-Go `bcptSuite.json` (the shape of the Performance Toolkit''s bcptSuites API), or the XML of the BCPT Setup List export (XMLport 149001). The suite is created fresh before the run: an existing suite with the same code is deleted, with its log entries.'
+    required: false
+    default: ''
+  run_mode:
+    description: '`single`: every suite line runs once, one after the other, in one session (the toolkit''s single run mode): quick and stable, for regression checks. `full`: the suite runs as configured, one session per line session, in parallel, for the suite''s duration.'
+    required: false
+    default: 'single'
+  warmup:
+    description: 'Run every suite line once before measuring; that run is not measured. The first run after a container start is much slower and runs more SQL statements (empty caches), which would make results and baselines noisy.'
+    required: false
+    default: 'true'
+  test_runner_page:
+    description: 'The BCPT command line page (BCPT CommandLine Runner). Only pages with the contract of page 149002 are supported.'
+    required: false
+    default: '149002'
+  timeout_minutes:
+    description: 'Maximum run time of the whole suite. When it is exceeded the run stops, the results so far are written and the step fails. In full mode it must be longer than the suite''s duration.'
+    required: false
+    default: '60'
+  # --- baseline ---
+  baseline_path:
+    description: 'A baseline to compare with, relative to the workspace: the BCPTResults.json of an earlier run (a committed file, or a downloaded pipeline artifact folder), or AL-Go `bcptBaseLine.json` log entries. Empty: no comparison. A path that does not exist gives a warning and no comparison (the first run).'
+    required: false
+    default: ''
+  max_regression_percent:
+    description: 'A scenario regresses when its duration is more than this percentage over the baseline (and at least `min_regression_ms` slower). Compared on the minimum per scenario.'
+    required: false
+    default: '20'
+  max_sql_regression_percent:
+    description: 'A scenario regresses when its number of SQL statements is more than this percentage over the baseline. Empty: the value of `max_regression_percent`. `0`: any extra statement is a regression.'
+    required: false
+    default: ''
+  min_regression_ms:
+    description: 'Duration increases smaller than this many milliseconds never count as a regression: one iteration of a fast scenario varies by tens of milliseconds between runs (live: 17 ms then 33 ms).'
+    required: false
+    default: '50'
+  regression_action:
+    description: 'What a regression beyond the thresholds does to the step: Error fails it, Warning makes it succeed with issues, Ignore leaves it green.'
+    required: false
+    default: 'Error'
+  failed_scenario_action:
+    description: 'What a scenario with errors (an iteration that failed) does to the step. A run that does not complete, or writes no log entries, always fails the step.'
+    required: false
+    default: 'Error'
+  # --- results ---
+  result_file:
+    description: 'Result files without extension, relative to the workspace: `.json` (the results, a baseline for later runs) and `.xml` (JUnit).'
+    required: false
+    default: 'BCPTResults'
+  publish_results:
+    description: 'Publish the JUnit file to the pipeline''s test results (Azure DevOps): the duration of each scenario shows in the Tests tab and its trend. On GitHub, use the `test_results_path` output with a test reporter action.'
+    required: false
+    default: 'true'
+  run_title:
+    description: 'Title of the test run and of the summary section. Empty: `ALOps BCPT <suite> <build id>`.'
+    required: false
+    default: ''
+
+outputs:
+  bcpt_results_path:
+    description: 'BCPTResults.json: the scenarios, the comparison and the raw log entries (also pipeline variable ALOPS_BCPT_RESULTS). Use it as baseline_path of a later run.'
+    value: ${{ steps.run.outputs.bcpt_results_path }}
+  test_results_path:
+    description: 'The JUnit result file.'
+    value: ${{ steps.run.outputs.test_results_path }}
+  scenarios_total:
+    description: 'Number of measured scenarios (codeunit and operation).'
+    value: ${{ steps.run.outputs.scenarios_total }}
+  scenarios_failed:
+    description: 'Number of scenarios with errors.'
+    value: ${{ steps.run.outputs.scenarios_failed }}
+  scenarios_regressed:
+    description: 'Number of scenarios beyond the regression threshold.'
+    value: ${{ steps.run.outputs.scenarios_regressed }}
+  scenarios_new:
+    description: 'Number of scenarios that are not in the baseline.'
+    value: ${{ steps.run.outputs.scenarios_new }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: ALOps BCPT
+      id: run
+      shell: pwsh
+      run: ${{ github.action_path }}/entrypoint.ps1
+      env:
+          INPUT_USEDOCKER: ${{ inputs.usedocker }}
+          INPUT_FIXED_TAG: ${{ inputs.fixed_tag }}
+          INPUT_BC_WEBCLIENT_URL: ${{ inputs.bc_webclient_url }}
+          INPUT_BC_API_URL: ${{ inputs.bc_api_url }}
+          INPUT_TENANT: ${{ inputs.tenant }}
+          INPUT_COMPANYNAME: ${{ inputs.companyname }}
+          INPUT_BC_CLIENT_DLL_PATH: ${{ inputs.bc_client_dll_path }}
+          INPUT_BC_AUTHENTICATION: ${{ inputs.bc_authentication }}
+          INPUT_BC_USERNAME: ${{ inputs.bc_username }}
+          INPUT_BC_PASSWORD: ${{ inputs.bc_password }}
+          INPUT_SUITE_CODE: ${{ inputs.suite_code }}
+          INPUT_SUITE_FILE: ${{ inputs.suite_file }}
+          INPUT_RUN_MODE: ${{ inputs.run_mode }}
+          INPUT_WARMUP: ${{ inputs.warmup }}
+          INPUT_TEST_RUNNER_PAGE: ${{ inputs.test_runner_page }}
+          INPUT_TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
+          INPUT_BASELINE_PATH: ${{ inputs.baseline_path }}
+          INPUT_MAX_REGRESSION_PERCENT: ${{ inputs.max_regression_percent }}
+          INPUT_MAX_SQL_REGRESSION_PERCENT: ${{ inputs.max_sql_regression_percent }}
+          INPUT_MIN_REGRESSION_MS: ${{ inputs.min_regression_ms }}
+          INPUT_REGRESSION_ACTION: ${{ inputs.regression_action }}
+          INPUT_FAILED_SCENARIO_ACTION: ${{ inputs.failed_scenario_action }}
+          INPUT_RESULT_FILE: ${{ inputs.result_file }}
+          INPUT_PUBLISH_RESULTS: ${{ inputs.publish_results }}
+          INPUT_RUN_TITLE: ${{ inputs.run_title }}

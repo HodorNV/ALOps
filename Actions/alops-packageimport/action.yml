@@ -20,6 +20,10 @@ inputs:
     description: 'Docker container label value used to locate the target container. Only used in docker mode.'
     required: false
     default: ''
+  docker_route:
+    description: 'Docker mode only. auto: import through the container''s own automation API (admin credentials from the username/password inputs or the container log; needs enable_api_services on ALOpsDockerStart), and fall back to codeunit 8620 via Invoke-NAVCodeunit when the API cannot be used. api or codeunit: use only that route.'
+    required: false
+    default: 'auto'
   # --- authentication ---
   authentication:
     description: 'Authentication method for the API connection. oauth uses Azure AD service-to-service tokens (recommended for SaaS). basic and usernamepassword use user credentials. windows uses Windows integrated authentication (on-premises only, Windows agents only).'
@@ -46,11 +50,19 @@ inputs:
     required: false
     default: ''
   username:
-    description: 'Business Central user account name. Used for basic or usernamepassword authentication, or for on-behalf-of OAuth flow.'
+    description: 'Business Central user account name. Used for basic or usernamepassword authentication, or for on-behalf-of OAuth flow. Docker mode: the container admin user for the API route; empty = read from the container log.'
     required: false
     default: ''
   password:
-    description: 'Password for the Business Central user account. Store this in a pipeline secret variable.'
+    description: 'Password for the Business Central user account. Store this in a pipeline secret variable. Docker mode: the container admin password, for example $(ALOPS_DOCKER_ADMINPASSWORD); empty = read from the container log.'
+    required: false
+    default: ''
+  auth_method:
+    description: 'How the task gets its Microsoft Entra token (OAuth only). auto: the client certificate when one is set, else the client secret; with neither, the Azure service connection. workload_identity: no stored secret. On Azure DevOps, select an Azure Resource Manager service connection that uses workload identity federation; on GitHub, give the job ''permissions: id-token: write'' and add a federated credential for the repository to the app registration. managed_identity: the user-assigned managed identity of a self-hosted agent on an Azure VM, added as a federated credential to the app registration.'
+    required: false
+    default: 'auto'
+  managed_identity_client_id:
+    description: 'auth_method managed_identity: client ID of the user-assigned managed identity of the agent VM. Required when the VM has more than one managed identity.'
     required: false
     default: ''
   # --- api ---
@@ -63,7 +75,7 @@ inputs:
     required: true
     default: 'v1.0'
   bccompany:
-    description: 'Name or GUID of the Business Central company context for the API call. Leave empty to use the default (first) company.'
+    description: 'Name, display name or GUID of the Business Central company to import into, in every connection mode. Leave empty to use the first company; local and docker mode log which one.'
     required: false
     default: ''
   # --- packages ---
@@ -107,7 +119,7 @@ inputs:
     default: 'true'
   # --- advanced ---
   verify_after_import:
-    description: 'Query ConfigurationPackageErrors after import to detect and report individual field/record errors.'
+    description: 'API mode and the docker API route: read the package''s error count after the import and report the package as partially succeeded when it is not 0 (the automation API does not expose the individual errors). Local mode and the docker codeunit 8620 route: the import itself fails when the package has errors.'
     required: false
     default: 'true'
   fail_on_package_errors:
@@ -140,6 +152,7 @@ runs:
           INPUT_CONNECTION_MODE: ${{ inputs.connection_mode }}
           INPUT_NAV_SERVERINSTANCE: ${{ inputs.nav_serverinstance }}
           INPUT_FIXED_TAG: ${{ inputs.fixed_tag }}
+          INPUT_DOCKER_ROUTE: ${{ inputs.docker_route }}
           INPUT_AUTHENTICATION: ${{ inputs.authentication }}
           INPUT_AZURE_TENANT_ID: ${{ inputs.azure_tenant_id }}
           INPUT_AZURE_APP_CLIENT_ID: ${{ inputs.azure_app_client_id }}
@@ -148,6 +161,8 @@ runs:
           INPUT_AZURE_APP_CLIENT_CERTIFICATE_PASSWORD: ${{ inputs.azure_app_client_certificate_password }}
           INPUT_USERNAME: ${{ inputs.username }}
           INPUT_PASSWORD: ${{ inputs.password }}
+          INPUT_AUTH_METHOD: ${{ inputs.auth_method }}
+          INPUT_MANAGED_IDENTITY_CLIENT_ID: ${{ inputs.managed_identity_client_id }}
           INPUT_API_ENDPOINT: ${{ inputs.api_endpoint }}
           INPUT_APIVERSION: ${{ inputs.apiversion }}
           INPUT_BCCOMPANY: ${{ inputs.bccompany }}

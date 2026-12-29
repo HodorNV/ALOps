@@ -9,15 +9,15 @@ branding:
 inputs:
   # --- authentication ---
   nuget_username:
-    description: 'Username for the NuGet source. For Azure DevOps feeds, use any value (e.g. ''az'') combined with a PAT as password.'
+    description: 'Username for the feeds of the spec file that do not name their own `credential`. For Azure DevOps feeds, use any value (e.g. ''az'') combined with a PAT as password. Empty: `ALOPS_NUGET_USERNAME`.'
     required: false
     default: ''
   nuget_password:
-    description: 'Password or Personal Access Token (PAT) for the NuGet source.'
+    description: 'Password or Personal Access Token (PAT) for the feeds of the spec file that do not name their own `credential`, sent as basic authentication (what Azure Artifacts needs). Empty: `ALOPS_NUGET_PASSWORD`.'
     required: false
     default: ''
   nuget_source_apikey:
-    description: 'API Key for the NuGet source. When set, used as Bearer token and X-NuGet-ApiKey header.'
+    description: 'API Key for the feeds that do not name their own `credential`. When set, used as Bearer token and X-NuGet-ApiKey header; a password wins over it. Not for Azure Artifacts (use the password). Empty: `ALOPS_NUGET_APIKEY`.'
     required: false
     default: ''
   # --- source ---
@@ -26,7 +26,7 @@ inputs:
     required: false
     default: 'auto'
   nuget_spec_file:
-    description: 'Path to the nuget.json spec file that defines feeds and package dependencies. Relative paths resolve from the workspace root.'
+    description: 'Path to the nuget.json spec file that defines feeds and package dependencies. Relative paths resolve from the workspace root. Format: `{ "Types": [ { "name": "Internal", "deploy": true, "feeds": [ { "feed": "<url>", "credential": "PARTNER", "dependencies": [ { "id": "<package id>", "version": "" } ] } ] } ] }`. Several feeds with different credentials fit in one spec file and one step: `credential` names the variables `ALOPS_NUGET_<NAME>_USERNAME`, `ALOPS_NUGET_<NAME>_PASSWORD` and `ALOPS_NUGET_<NAME>_APIKEY` (map secret variables into the step with `env:`), `none` reads the feed anonymously, and a feed without `credential` uses the inputs under Authentication. ALOpsAppCompiler@3 reads the feeds of the same file (its `nuget_spec_file` input).'
     required: true
     default: 'nuget.json'
   nuget_select_type_filter:
@@ -35,7 +35,7 @@ inputs:
     default: ''
   # --- output ---
   download_folder:
-    description: 'Target folder where .app files will be downloaded. Defaults to a ''nuget'' subfolder in the workspace.'
+    description: 'Target folder where .app files will be downloaded. Defaults to a ''nuget'' subfolder in the workspace. The folder is emptied when the step starts, so it holds exactly what this step''s resolved.json lists: a second ALOpsNuGetDownload step in the same job needs its own download_folder (list both in the compiler''s alcachepath, comma-separated), or one step with per-feed credentials in the spec file.'
     required: false
     default: ''
   artifact_folder_name:

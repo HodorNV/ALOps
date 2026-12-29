@@ -44,6 +44,14 @@ inputs:
     description: 'Password for the Business Central user account. Store this in a pipeline secret variable.'
     required: false
     default: ''
+  auth_method:
+    description: 'How the task gets its Microsoft Entra token (OAuth only). auto: the client certificate when one is set, else the client secret; with neither, the Azure service connection. workload_identity: no stored secret. On Azure DevOps, select an Azure Resource Manager service connection that uses workload identity federation; on GitHub, give the job ''permissions: id-token: write'' and add a federated credential for the repository to the app registration. managed_identity: the user-assigned managed identity of a self-hosted agent on an Azure VM, added as a federated credential to the app registration.'
+    required: false
+    default: 'auto'
+  managed_identity_client_id:
+    description: 'auth_method managed_identity: client ID of the user-assigned managed identity of the agent VM. Required when the VM has more than one managed identity.'
+    required: false
+    default: ''
   # --- docker ---
   usedocker:
     description: 'Run the OpenAPI generation inside a Docker container instead of the host agent.'
@@ -115,6 +123,8 @@ runs:
           INPUT_AZURE_APP_CLIENT_CERTIFICATE_PASSWORD: ${{ inputs.azure_app_client_certificate_password }}
           INPUT_USERNAME: ${{ inputs.username }}
           INPUT_PASSWORD: ${{ inputs.password }}
+          INPUT_AUTH_METHOD: ${{ inputs.auth_method }}
+          INPUT_MANAGED_IDENTITY_CLIENT_ID: ${{ inputs.managed_identity_client_id }}
           INPUT_USEDOCKER: ${{ inputs.usedocker }}
           INPUT_FIXED_TAG: ${{ inputs.fixed_tag }}
           INPUT_DISCOVER: ${{ inputs.discover }}
